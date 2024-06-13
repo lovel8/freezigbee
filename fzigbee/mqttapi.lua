@@ -16,6 +16,9 @@ local is_function = aux_core.IsFunction
 local str_to_hex  = aux_core.StrToHex
 local hex_to_str  = aux_core.HexToStr
 
+local b64_to_str  = osal.b64_encode
+local b64_to_hex  = osal.b64_decode
+
 local to_json     = osal.json_encode
 local to_table    = osal.json_decode
 
@@ -33,7 +36,9 @@ local attr_list = {
     {tp = zcl.BOOLEAN,    cid = 0x0006, atid = 0x4000,  name = "OnOff",                 },
     {tp = zcl.UINT16,     cid = 0x0006, atid = 0x4001,  name = "OnTime",                },
     {tp = zcl.UINT16,     cid = 0x0006, atid = 0x4002,  name = "OffWaitTime",           },
-    
+    {tp = zcl.ENUM8,      cid = 0x0006, atid = 0x8002,  name = "tyStartUpOnOff",        },
+    {tp = zcl.BOOLEAN,    cid = 0x0006, atid = 0x8000,  name = "CLock",        },
+
     -- Level Control cluster
     {tp = zcl.UINT8,   cid = 0x0008, atid = 0x0000,  name = "Dimmer",                 },
     {tp = zcl.UINT16,  cid = 0x0008, atid = 0xF000,  name = "TYDimmer",                 },
@@ -43,7 +48,7 @@ local attr_list = {
     {tp = zcl.UINT16,  cid = 0x0008, atid = 0x0012,  name = "OnTransitionTime",       },
     {tp = zcl.UINT16,  cid = 0x0008, atid = 0x0013,  name = "OffTransitionTime",      },
     {tp = zcl.UINT8,   cid = 0x0008, atid = 0x4000,  name = "DimmerStartUpLevel",     },
-    
+
     -- Time cluster
     {tp = zcl.UTC,     cid = 0x000A, atid = 0x0000,  name = "Time",                     },
     {tp = zcl.UINT32,  cid = 0x000A, atid = 0x0007,  name = "LocalTime",                },
@@ -62,32 +67,34 @@ local attr_list = {
     {tp = zcl.UINT16,    cid = 0x0300, atid = 0x0004,  name = "Y",                     },
     {tp = zcl.ENUM8,     cid = 0x0300, atid = 0x0005,  name = "DriftCompensation",     },
     {tp = zcl.UINT16,    cid = 0x0300, atid = 0x0007,  name = "colorTemperatureMireds",     },
-    {tp = zcl.UINT16,    cid = 0x0300, atid = 0xE000,  name = "tycolorTemperatureMireds",     },
-    {tp = zcl.UINT16,    cid = 0x0300, atid = 0x4010,  name = "ColorStartUpColorTempireds",            },
-    
+    {tp = zcl.UINT16,    cid = 0x0300, atid = 0xE000,  name = "tycolorTemperatureMireds",   },
+    {tp = zcl.UINT16,    cid = 0x0300, atid = 0x4010,  name = "ColorStartUpColorTempireds", },
+    {tp = zcl.ARRAY,     cid = 0x0300, atid = 0xF00E,  name = "TYOnOffTime",     },
+
     -- Illuminance Measurement cluster
-    {tp = zcl.UINT16,  cid = 0x0400, atid = 0x0000,  name = "Illuminance",          }, 
-    
+    {tp = zcl.UINT16,  cid = 0x0400, atid = 0x0000,  name = "Illuminance",           }, 
     -- Temperature Measurement cluster
-    {tp = zcl.INT16,   cid = 0x0402, atid = 0x0000,  name = "Temperature",           },  
-    
+    {tp = zcl.INT16,   cid = 0x0402, atid = 0x0000,  name = "Temperature",           },
     -- Relative Humidity Measurement cluster
     {tp = zcl.UINT16,  cid = 0x0405, atid = 0x0000,  name = "Humidity",              },   -- Humidity 
-
     -- IAS Cluster (Intruder Alarm System)
     {tp = zcl.ENUM8,   cid = 0x0500, atid = 0x0000,  name = "ZoneState",              },    -- Occupancy (map8)
     {tp = zcl.ENUM16,  cid = 0x0500, atid = 0x0001,  name = "ZoneType",               },    -- Zone type for sensor
-    {tp = zcl.BITMAP16,   cid = 0x0500, atid = 0x0002,  name = "ZoneStatus",             },    -- Zone status for sensor
-    {tp = zcl.IEEE_ADDR,  cid = 0x0500, atid = 0x0010,  name = "IASCIEAddress",          },
-    {tp = zcl.UINT8,      cid = 0x0500, atid = 0x0011,  name = "ZoneID",            },
-    
+    {tp = zcl.BITMAP16,   cid = 0x0500, atid = 0x0002,  name = "ZoneStatus",          },    -- Zone status for sensor
+    {tp = zcl.IEEE_ADDR,  cid = 0x0500, atid = 0x0010,  name = "IASCIEAddress",       },
+    {tp = zcl.UINT8,      cid = 0x0500, atid = 0x0011,  name = "ZoneID",              },
     -- Metering (Smart Energy) cluster
-    {tp = zcl.UINT48,  cid = 0x0702, atid = 0x0000,  name = "CurrentSummationDelivered", },
-    
+    {tp = zcl.UINT48,     cid = 0x0702, atid = 0x0000,  name = "CurrentSummationDelivered", },
     -- Electrical Measurement cluster
     {tp = zcl.UINT16,  cid = 0x0B04, atid = 0x0505,  name = "RMSVoltage",             },
     {tp = zcl.UINT16,  cid = 0x0B04, atid = 0x0508,  name = "RMSCurrent",             },
-    {tp = zcl.INT16,   cid = 0x0B04, atid = 0x050B,  name = "ActivePower",             },
+    {tp = zcl.INT16,   cid = 0x0B04, atid = 0x050B,  name = "ActivePower",            },
+
+    --0XE001 tuya config
+    --conf_switch_flip  conf_switch_sync  conf_switch_button
+    {tp = zcl.ENUM8,  cid = 0XE001, atid = 0xD030,  name = "SwitchType",              },
+    --0XE001 tuya timer
+    {tp = zcl.CHAR_STR,  cid = 0XE000, atid = 0xD003,  name = "PointTime",            },
 }
 
 local mqtapi_list = {}
@@ -129,7 +136,7 @@ local function report_val(clust,control,cmd,data)
         return nil
     end
     
-    local rp,code= nil,nil 
+    local rp,code = nil,nil 
 
     zcl.report_unpack(data,function(attrid,atrdata,dtype)
     
@@ -142,7 +149,6 @@ local function report_val(clust,control,cmd,data)
             end
 
             if zcl.tplen[dtype] == 1 then
-                
                 rp   =  tb.name
                 code = string.unpack("<B",atrdata)
             end
@@ -158,8 +164,6 @@ local function report_val(clust,control,cmd,data)
             end
         end
     end)
-
-
     return rp,code
 end
 
@@ -213,24 +217,48 @@ function mqttapi.cmd(ackfn,mac,ep,cmd)
         return zcl.cmd(ackfn,mac,ep,0x0006,cmd.Power,nil)
     end
 
-    if cmd.Dimmer then
-        return zcl.cmd(ackfn,mac,ep,0x0008,0,string.pack("B <H",cmd.Dimmer,8))
-        -- return zcl.cmd(ackfn,mac,ep,0x0008,0xf0,string.pack("<H",cmd.Dimmer))
+    if cmd.CLock then
+        return zcl.write(ackfn,mac,ep,0x0006,0x8000,zcl.BOOLEAN,string.pack("B",cmd.CLock)))
+    end
+    -- 0: off  1: on  0xff: memory
+    if cmd.StartUpOnOff then
+        return zcl.write(ackfn,mac,ep,0x0006,0x4003,zcl.ENUM8,string.pack("B",cmd.StartUpOnOff)))
+    end
+    
+    -- 0: off  1: on  2: memory
+    if cmd.tyStartUpOnOff then
+        return zcl.write(ackfn,mac,ep,0x0006,0x8002,zcl.ENUM8,string.pack("B",cmd.StartUpOnOff)))
     end
 
+    if cmd.OnOffTime then
+        return zcl.cmd(ackfn,mac,ep,0x0006,0x42,string.pack("B <H <H",0,cmd.OnOffTime,cmd.OnOffTime))
+    end
+
+    if cmd.OffWaitTime then
+        return zcl.cmd(ackfn,mac,ep,0x0006,0x42,string.pack("B <H <H",0,cmd.OffWaitTime,cmd.OffWaitTime))
+    end
+    --1 - 254
+    if cmd.Dimmer then
+        return zcl.cmd(ackfn,mac,ep,0x0008,0,string.pack("B <H",cmd.Dimmer,8))
+    end
+
+    -- 10-1000
     if cmd.TYDimmer then
-        -- return zcl.cmd(ackfn,mac,ep,0x0008,0,string.pack("B <H",cmd.Dimmer,8))
         return zcl.cmd(ackfn,mac,ep,0x0008,0xf0,string.pack("<H",cmd.TYDimmer))
     end
 
+    -- 153 -370
     if cmd.colorTemperatureMireds then
         return zcl.cmd(ackfn,mac,ep,0x0300,0x0A,string.pack("<H <H",cmd.colorTemperatureMireds,8))
-        -- return zcl.cmd(ackfn,mac,ep,0x0300,0xE0,string.pack("<H",cmd.colorTemperatureMireds))
     end
 
+    -- 0 - 1000
     if cmd.tycolorTemperatureMireds then
-        -- return zcl.cmd(ackfn,mac,ep,0x0300,0x0A,string.pack("<H <H",cmd.colorTemperatureMireds,8))
         return zcl.cmd(ackfn,mac,ep,0x0300,0xE0,string.pack("<H",cmd.tycolorTemperatureMireds))
+    end
+
+    if cmd.tyontime and cmd.tyofftime then
+        return zcl.cmd(ackfn,mac,ep,0x0300,0xFB,string.pack("B B >H B >H",0,0,cmd.tyontime*1000,0,cmd.tyofftime*1000))
     end
 
     if cmd.WindowCoveringType then
@@ -240,6 +268,16 @@ function mqttapi.cmd(ackfn,mac,ep,cmd)
     if cmd.CurrentPositionLiftPercentage then
         return zcl.cmd(ackfn,mac,ep,0x0102,0x05,cmd.CurrentPositionLiftPercentage)
     end
+
+    if cmd.SwitchType then
+        return zcl.write(ackfn,mac,ep,0xE001,0xD030,zcl.ENUM8,string.pack("B",cmd.SwitchType))
+    end
+
+    --PointTime : 0-65535 S
+    if cmd.PointTime then
+        return zcl.cmd(ackfn,mac,ep,0xE000,0xfb,b64_to_str(string.pack("B >H",1,cmd.PointTime)))
+    end
+
     return false
 end
 
@@ -251,21 +289,17 @@ function mqttapi.group(gid,ep,cmd)
 
     if cmd.Dimmer then
         zcl.group_cmd(gid,ep,0x0008,1,0,string.pack("B <H",cmd.Dimmer,8))
-        -- zcl.group_cmd(gid,ep,0x0008,1,0xf0,string.pack("<H",cmd.Dimmer))
     end
 
     if cmd.TYDimmer then
-        -- zcl.group_cmd(gid,ep,0x0008,1,0,string.pack("B <H",cmd.Dimmer,8))
         zcl.group_cmd(gid,ep,0x0008,1,0xf0,string.pack("<H",cmd.TYDimmer))
     end
 
     if cmd.colorTemperatureMireds then
         zcl.group_cmd(gid,ep,0x0300,1,0x0A,string.pack("<H <H",cmd.colorTemperatureMireds,8))
-        -- zcl.group_cmd(gid,ep,0x0300,1,0xE0,string.pack("<H",cmd.colorTemperatureMireds))
     end
 
     if cmd.tycolorTemperatureMireds then
-        -- zcl.group_cmd(gid,ep,0x0300,1,0x0A,string.pack("<H <H",cmd.colorTemperatureMireds,8))
         zcl.group_cmd(gid,ep,0x0300,1,0xE0,string.pack("<H",cmd.colorTemperatureMireds))
     end
 
