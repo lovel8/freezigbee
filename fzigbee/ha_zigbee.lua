@@ -6,7 +6,6 @@ package.path ="/usr/lib/lualib/?.lua"
 local osal     = require "osal"
 
 osal.include("/root/fzigbee")
-osal.include("/root/fzigbee/cluster")
 
 
 local aux_core = require("aux_core")

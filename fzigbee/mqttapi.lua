@@ -58,6 +58,8 @@ local attr_list = {
     {tp = zcl.ENUM8,   cid = 0x0102, atid = 0xF000,  name = "WindowState",    },
     {tp = zcl.UINT8,   cid = 0x0102, atid = 0x0008,  name = "CurrentPositionLiftPercentage", },
     {tp = zcl.UINT8,   cid = 0x0102, atid = 0x0009,  name = "CurrentPositionTiltPercentage", },
+    {tp = zcl.ENUM8,   cid = 0x0102, atid = 0xF002,  name = "WindowMto",    },
+    {tp = zcl.UINT16,   cid = 0x0102, atid = 0xF003,  name = "WindowTbase",    },
     
     -- Color Control cluster
     {tp = zcl.UINT8,     cid = 0x0300, atid = 0x0000,  name = "Hue",                   },
@@ -97,7 +99,6 @@ local attr_list = {
     {tp = zcl.CHAR_STR,  cid = 0XE000, atid = 0xD003,  name = "PointTime",            },
 }
 
-local mqtapi_list = {}
 
 local function zcl_tab_2_name(cid,attid,dtype)
     local tb = nil
@@ -110,18 +111,64 @@ local function zcl_tab_2_name(cid,attid,dtype)
     return tb
 end
 
-local function _mqapi_dev_find(mac,ep)
+local function zcl_name_2_tab(name)
     local tb = nil
 
-    osal.table_foreach(mqtapi_list,function(k,tab)
-        if tab.Device == mac and Endpoint == tab.ep then
+    osal.array_foreach(attr_list,function(tab)
+        if name == tab.name  then
             tb = tab
         end
     end)
     return tb
 end
 
-local function report_val(clust,control,cmd,data)
+
+
+local function get_attr_val(tb,dtype,atrdata)
+
+    local rp,code = nil,nil 
+
+    if tb then
+        if zcl.tplen[dtype] == nil then
+            rp   =  tb.name
+            code =  hex_to_str(atrdata)
+        end
+
+        if zcl.tplen[dtype] == 1 then
+            rp   =  tb.name
+            code = string.unpack("<B",atrdata)
+        end
+
+        if zcl.tplen[dtype] == 2 then
+            rp   =  tb.name
+            code = string.unpack("<H",atrdata)
+        end
+
+        if zcl.tplen[dtype] >= 4 then
+            rp   =  tb.name
+            code = string.unpack("<I",atrdata)
+        end
+    end
+    if rp then
+        return {[rp] = code}
+    end
+    return nil
+end
+
+local function report_val(clust,data)
+
+    local rpcode = nil 
+
+    zcl.report_unpack(data,function(attrid,dtype,atrdata)
+    
+        local tb = zcl_tab_2_name(clust,attrid,dtype)
+
+        rpcode = get_attr_val(tb,dtype,atrdata)
+    end)
+    return rpcode
+end
+
+function mqttapi.on_report(mac,ep,cluster,control,cmd,data)
 
     if control & 1 ~= 0 then
 
@@ -135,63 +182,35 @@ local function report_val(clust,control,cmd,data)
     if cmd ~= zcl.REPORT then
         return nil
     end
-    
-    local rp,code = nil,nil 
 
-    zcl.report_unpack(data,function(attrid,atrdata,dtype)
-    
-        local tb = zcl_tab_2_name(clust,attrid,dtype)
+    return report_val(cluster,data)
+end
 
-        if tb then
-            if zcl.tplen[dtype] == nil then
-                rp   =  tb.name
-                code =  hex_to_str(atrdata)
-            end
+function mqttapi.info(ackfn,mac,ep,info)
 
-            if zcl.tplen[dtype] == 1 then
-                rp   =  tb.name
-                code = string.unpack("<B",atrdata)
-            end
+    local tb = zcl_name_2_tab(info.name)
 
-            if zcl.tplen[dtype] == 2 then
-                rp   =  tb.name
-                code = string.unpack("<H",atrdata)
-            end
+    --ackfn(control,cmd,data,rssi)
+    local function fnreadcb(control,cmd,data,rssi)
 
-            if zcl.tplen[dtype] >= 4 then
-                rp   =  tb.name
-                code = string.unpack("<I",atrdata)
-            end
+        if not rssi then
+            pcallx(ackfn,nil)
         end
-    end)
-    return rp,code
-end
 
-function mqttapi.on_report(mac,ep,cluster,control,cmd,data)
-
-    local strmac = hex_to_str(mac)
-
-    local rpinfo = _mqapi_dev_find(strmac,ep)
-
-    if not rpinfo then
-
-        rpinfo = {Device = strmac,Endpoint = ep,report = {}}
-
-        table.insert(mqtapi_list,rpinfo)
+        zcl.readack_unpack(data, function(attrid,status,dtype,atrdata)
+            if status == 0 then
+                pcallx(ackfn,get_attr_val(tb,dtype,atrdata))
+                return
+            end
+            pcallx(ackfn,nil)
+        end)
     end
 
-    local n,v = report_val(cluster,control,cmd,data)
-
-    if  n then
-        rpinfo.report[n] = v
-    else
+    if not tb then
         return nil
+    else
+        return zcl.read(fnreadcb,mac,ep,tb.cid,{tb.atid});
     end
-    return  rpinfo.report
-end
-
-function mqttapi.info(strmac,ep)
-    return _mqapi_dev_find(strmac,ep)
 end
 
 --[[
@@ -218,16 +237,16 @@ function mqttapi.cmd(ackfn,mac,ep,cmd)
     end
 
     if cmd.CLock then
-        return zcl.write(ackfn,mac,ep,0x0006,0x8000,zcl.BOOLEAN,string.pack("B",cmd.CLock)))
+        return zcl.write(ackfn,mac,ep,0x0006,0x8000,zcl.BOOLEAN,string.pack("B",cmd.CLock))
     end
     -- 0: off  1: on  0xff: memory
     if cmd.StartUpOnOff then
-        return zcl.write(ackfn,mac,ep,0x0006,0x4003,zcl.ENUM8,string.pack("B",cmd.StartUpOnOff)))
+        return zcl.write(ackfn,mac,ep,0x0006,0x4003,zcl.ENUM8,string.pack("B",cmd.StartUpOnOff))
     end
     
     -- 0: off  1: on  2: memory
     if cmd.tyStartUpOnOff then
-        return zcl.write(ackfn,mac,ep,0x0006,0x8002,zcl.ENUM8,string.pack("B",cmd.StartUpOnOff)))
+        return zcl.write(ackfn,mac,ep,0x0006,0x8002,zcl.ENUM8,string.pack("B",cmd.StartUpOnOff))
     end
 
     if cmd.OnOffTime then
@@ -267,6 +286,14 @@ function mqttapi.cmd(ackfn,mac,ep,cmd)
     --[[0-100]]
     if cmd.CurrentPositionLiftPercentage then
         return zcl.cmd(ackfn,mac,ep,0x0102,0x05,cmd.CurrentPositionLiftPercentage)
+    end
+
+    if cmd.WindowMto then
+        return zcl.write(ackfn,mac,ep,0x0102,0xF002,zcl.ENUM8,string.pack("B",cmd.WindowMto))
+    end
+
+    if cmd.WindowTbase then
+        return zcl.write(ackfn,mac,ep,0x0102,0xF003,zcl.UINT16,string.pack("<H",cmd.WindowTbase))
     end
 
     if cmd.SwitchType then

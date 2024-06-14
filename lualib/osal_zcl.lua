@@ -220,10 +220,11 @@ local function read_pack(attrlist)
     return osal.tab_to_hex("<H",attrlist)
 end
 
--- attrid status type data
+-- func(attrid,status ,dtype, atrdata)
 function zcl.readack_unpack(data,func)
     local str           = data
     local atrdata       = nil
+    local dtype         = nil
 
     while #str >= 3 do
         local attrid,status = string.unpack("<H B",str)
@@ -231,8 +232,8 @@ function zcl.readack_unpack(data,func)
         str = string.sub(str,4)  -- 2 + 1
 
         if status == 0  then
-            atrdata ,str = attr_handle(str)
-            pcallx(func,attrid,status,atrdata) 
+            atrdata ,str ,dtype = attr_handle(str)
+            pcallx(func,attrid,status,dtype,atrdata) 
         else
             pcallx(func,attrid,status) 
         end
@@ -242,15 +243,16 @@ end
 function zcl.report_unpack(data,func)
     local str     = data
     local atrdata = nil
+    local dtype   = nil
 
-    while #str ~= 0  do
+    while #str > 0  do
 
         local attrid  = string.unpack("<H",str)
 
         str                = string.sub(str,3)  -- 2 + 1
         atrdata ,str ,dtype = attr_handle(str)
         
-        pcallx(func,attrid,atrdata,dtype) 
+        pcallx(func,attrid,dtype,atrdata) 
     end
 end
 
@@ -301,7 +303,7 @@ function zcl.send(ackfn,mac,ep,clust,control,cmd,data)
     return true
 end
 
--- ackfn(data,rssi)
+-- ackfn(control,cmd,data,rssi)
 function zcl.cmd(ackfn,mac,ep,clust,cmd,data)
     return zcl.send(ackfn,mac,ep,clust,1,cmd,data)
 end
@@ -357,6 +359,7 @@ local function resp(mac,ep,cluster,rssi,control,menu,sql,cmd,data)
     end
 
     -- osal.DBG("resp :mac:%s ep:%d sql :%d",aux_core.HexToStr(mac),ep,sql)
+    -- ackfn(control,cmd,data,rssi)
     osal.dispatch(ctx.sid,control&1,cmd,data,rssi)
 
     return true

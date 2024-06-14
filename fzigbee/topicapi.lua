@@ -81,7 +81,7 @@ function topicapi.on_report(mac,ep,cluster,rssi,control,menu,sql,cmd,data)
 
     local report = mapi.on_report(mac,ep,cluster,control,cmd,data)
 
-    if next(report) then
+    if report then
         _sensor_push("/report", {Device = hex_to_str(mac),Endpoint = ep,LinkQuality = rssi,report = report})
     else
         _sensor_push("/transmit",{Device = hex_to_str(mac),Endpoint = ep,LinkQuality = rssi,payload = {control = control&1,cluster = cluster,cmd = cmd,data = hex_to_str(data)}})
@@ -231,17 +231,13 @@ local function _sub_topic_fn()
             return
         end
         
-        -- (ackfn,mac,ep,cluster,cmd,data)
+        -- ackfn(control,cmd,data,rssi)
         local function _ackfn(control,cmd,data,rssi)
             if rssi then
                 _topic_ack("/ZbSendAck", {Id = order.Id,LinkQuality = rssi,result = "ok"})
             else
                 _topic_ack("/ZbSendAck", {Id = order.Id,result = "timeout"})
             end
-        end
-
-        if not is_table(order.Cmd) then
-            return
         end
 
         local r = mapi.cmd(_ackfn,str_to_hex(order.Device),order.Endpoint,order.Cmd)
@@ -251,7 +247,7 @@ local function _sub_topic_fn()
         end
     end)
 
-    --[[Device,Endpoint,Id,Info ={}]]
+    --[[Device,Endpoint,Id,Info ={name = "Power"}]]
     hmqtt.subscribe("cmnd/".. gmacstr .."/Info",function(data)
 
         local order = to_table(data)
@@ -264,11 +260,26 @@ local function _sub_topic_fn()
             return
         end
 
-        local info = mapi.info(order.Device,order.Endpoint)
+        if not is_table(order.Info) then
+            return
+        end
+        if 500 > zcl.offset() then
 
-        if next(info) then
-            _topic_ack("/InfoAck",{Id = order.Id,Device = order.Device,Endpoint = order.Endpoint,Info = info})
-        else
+            _topic_ack("/InfoAck",{Id = order.Id,result = "busy"})
+            return
+        end
+      
+        local function _ackfn(readdata)
+            if readdata then
+                _topic_ack("/InfoAck", {Id = order.Id,Device = order.Device,Endpoint = order.Endpoint,result = readdata})
+            else
+                _topic_ack("/InfoAck", {Id = order.Id,result = "timeout"})
+            end
+        end
+
+        local r = mapi.info(_ackfn,str_to_hex(order.Device),order.Endpoint,order.Info)
+
+        if not r then
             _topic_ack("/InfoAck",{Id = order.Id,result = "Invalid"})
         end
     end)
@@ -331,7 +342,7 @@ local function _sub_topic_fn()
             return 
         end
 
-        -- (ackfn,mac,ep,control,cluster,cmd,data)
+        -- ackfn(control,cmd,data,rssi)
         local function _ackfn(control,cmd,data,rssi)
 
             if rssi then
