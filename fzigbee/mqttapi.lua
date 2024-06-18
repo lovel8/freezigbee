@@ -38,6 +38,7 @@ local attr_list = {
     {tp = zcl.UINT16,     cid = 0x0006, atid = 0x4002,  name = "OffWaitTime",           },
     {tp = zcl.ENUM8,      cid = 0x0006, atid = 0x8002,  name = "tyStartUpOnOff",        },
     {tp = zcl.BOOLEAN,    cid = 0x0006, atid = 0x8000,  name = "CLock",        },
+    {tp = zcl.UINT8,       cid = 0x0006,atid = 0xF010,  name = "Volume",        },
 
     -- Level Control cluster
     {tp = zcl.UINT8,   cid = 0x0008, atid = 0x0000,  name = "Dimmer",                 },
@@ -170,10 +171,9 @@ end
 
 function mqttapi.on_report(mac,ep,cluster,control,cmd,data)
 
-    if control & 1 ~= 0 then
-
-        if clust == 0x0500 and cmd == 0 then
-            return {alarm = string.unpack("<H",data)}
+    if control == 1 then
+        if cluster == 0x0500 and cmd == 0 then
+            return {Alarm = string.unpack("<H",data)}
         end
 
         return nil
@@ -234,6 +234,34 @@ function mqttapi.cmd(ackfn,mac,ep,cmd)
 
     if cmd.Power then
         return zcl.cmd(ackfn,mac,ep,0x0006,cmd.Power,nil)
+    end
+    if cmd.IASWD and cmd.Blink and cmd.Duration then
+
+        if cmd.IASWD > 15 then
+            return false
+        end
+
+        if cmd.Blink >1 then
+            return false
+        end
+        return zcl.cmd(ackfn,mac,ep,0x0502,0,string.pack("B <H B B",cmd.IASWD + cmd.Blink*16,cmd.Duration,0,0))
+    end
+
+    --5B6D335D
+    if cmd.TTS_Girl then
+        return zcl.exwrite(ackfn,mac,ep,0x0006,str_to_hex("5B6D335D" .. cmd.TTS_Girl))
+    end
+
+    if cmd.TTS_Boy then
+        return zcl.exwrite(ackfn,mac,ep,0x0006,str_to_hex("5B6D35315D" .. cmd.TTS_Boy))
+    end
+
+    if cmd.TTS_Child then
+        return zcl.exwrite(ackfn,mac,ep,0x0006,str_to_hex("5B6D35355D" .. cmd.TTS_Child))
+    end
+
+    if cmd.Volume then
+        return zcl.write(ackfn,mac,ep,0x0006,0xF010,zcl.UINT8,string.pack("B",cmd.Volume))
     end
 
     if cmd.CLock then
@@ -304,6 +332,7 @@ function mqttapi.cmd(ackfn,mac,ep,cmd)
     if cmd.PointTime then
         return zcl.cmd(ackfn,mac,ep,0xE000,0xfb,b64_to_str(string.pack("B >H",1,cmd.PointTime)))
     end
+
 
     return false
 end

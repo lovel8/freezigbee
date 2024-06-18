@@ -67,6 +67,7 @@ zcl.DISCOVER_CMDS_GEN                      = 0x13
 zcl.DISCOVER_CMDS_GEN_RSP                  = 0x14
 zcl.DISCOVER_ATTRS_EXT                     = 0x15
 zcl.DISCOVER_ATTRS_EXT_RSP                 = 0x16
+zcl.EXWRITE                                = 0xF0
 --/*** Data Types ***/
 zcl.NO_DATA                            = 0x00
 zcl.DATA8                              = 0x08
@@ -326,6 +327,10 @@ end
 
 function zcl.broadcast_cmd(ep,cluster,control,cmd,data)
     pcallx(zcl.broadcast,ep,cluster,control,0,cmd,data)
+end
+
+function zcl.exwrite(ackfn,mac,ep,clust,data)
+    return zcl.send(ackfn,mac,ep,clust,0,zcl.EXWRITE,string.pack("B",#data) .. data)
 end
 
 --mac,ep,cluster,rssi,control,menu,cmd,data
