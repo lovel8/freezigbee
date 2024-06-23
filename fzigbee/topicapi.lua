@@ -5,6 +5,7 @@ local mapi     = require("mqttapi")
 local hmqtt    = require("ha_mqtt")
 local lua_udp  = require("osal_udp")
 
+
 local pcallx      = osal.pcall
 
 local is_integer  = aux_core.IsInteger

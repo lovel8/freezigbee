@@ -2,6 +2,7 @@ local osal     = require "osal"
 local aux_core = require "aux_core"
 local zcl      = require "osal_zcl"
 local rpc      = require "osal_rpc"
+local bindtab  = require "bindtab"
 
 local pcallx      = osal.pcall
 
@@ -150,30 +151,31 @@ local function get_attr_val(tb,dtype,atrdata)
             code = string.unpack("<I",atrdata)
         end
     end
-    if rp then
-        return {[rp] = code}
-    end
-    return nil
+
+    return rp,code
 end
 
 local function report_val(clust,data)
 
-    local rpcode = nil 
+    local rp,code = nil,nil 
 
     zcl.report_unpack(data,function(attrid,dtype,atrdata)
     
         local tb = zcl_tab_2_name(clust,attrid,dtype)
 
-        rpcode = get_attr_val(tb,dtype,atrdata)
+        rp,code = get_attr_val(tb,dtype,atrdata)
     end)
-    return rpcode
+    return rp,code
 end
 
 function mqttapi.on_report(mac,ep,cluster,control,cmd,data)
 
     if control == 1 then
         if cluster == 0x0500 and cmd == 0 then
-            return {Alarm = string.unpack("<H",data)}
+            local code = string.unpack("<H",data)
+
+            bindtab.on_bind(mqttapi.cmd,hex_to_str(mac),ep,"Alarm",code)
+            return {Alarm = code}
         end
 
         return nil
@@ -182,8 +184,14 @@ function mqttapi.on_report(mac,ep,cluster,control,cmd,data)
     if cmd ~= zcl.REPORT then
         return nil
     end
+    local name,code = report_val(cluster,data)
 
-    return report_val(cluster,data)
+    if name then
+        bindtab.on_bind(mqttapi.cmd,hex_to_str(mac),ep,name,code)
+        
+        return {[name] = code}
+    end
+    return nil
 end
 
 function mqttapi.info(ackfn,mac,ep,info)
@@ -213,15 +221,6 @@ function mqttapi.info(ackfn,mac,ep,info)
     end
 end
 
---[[
-    addGroup[0,0xfffb]
-    delGroup[0,0xfffb]
-    Power [0,1]
-    Dimmer [0,254]
-    colorTemperatureMireds [153-500]
-    WindowCoveringType [0,1,2]
-    CurrentPositionLiftPercentage[0-100]
-]]
 function mqttapi.cmd(ackfn,mac,ep,cmd)
     
     if cmd.addGroup then
