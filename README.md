@@ -13,3 +13,10 @@ zigbee网关项目，lua脚本开源
 ##### freeIot_zigbee 放在/usr/bin下
 ##### lualib 放在/usr/lib
 ##### fzigbee 放在/root/
+
+###### bindtab 绑定表，配置联动控制
+###### ha_maqtt mqtt 通讯接口
+###### topicapi  topic接口
+###### hmqttapi zigbee协议接口
+
+

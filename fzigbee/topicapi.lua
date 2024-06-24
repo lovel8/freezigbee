@@ -151,6 +151,11 @@ local function _sub_topic_fn()
         if not cmd then
             return 
         end
+        if not cmd.ZbPermitJoin then
+
+            return
+        end
+        
         if cmd.ZbPermitJoin == 0 then
             zcl.unallow_join()
         else

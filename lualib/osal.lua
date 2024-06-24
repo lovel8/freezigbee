@@ -17,7 +17,7 @@ local coroutine_session_num = 1
 
 local to_num      = tonumber
 local to_str      = tostring
-
+local random_cnt  = 0
 
 local function debug_table()
 	print("------------------co::",#session_id_coroutine)
@@ -38,6 +38,18 @@ function osal.pcall(func, ...)
 	return _pcall(xpcall(func, debug.traceback, ...))
 end
 
+function osal.random(sc,ec)
+
+    local n = math.random(sc,ec)
+
+    while n == random_cnt do
+        n = math.random(sc,ec)
+    end
+
+    random_cnt = n
+
+    return random_cnt
+end
 ------------------------------------------------------------------------
 --[[
 	call dispatch message to call
