@@ -19,6 +19,7 @@ zcl.dev_ota_end = 6
 zcl.dev_info    = 7
 zcl.dev_ota_up  = 8
 zcl.dev_rejoin  = 9
+zcl.bind_info   = 10
 
 zcl.CHANGED            = 1
 zcl.UPDATE             = 2
@@ -45,6 +46,7 @@ zcl.online          = zgbmgr.dev_online
 zcl.get_dev_index   = zgbmgr.dev_index
 zcl.cbind           = zgbmgr.cid_bind       --mac,ep,cid
 zcl.net_repair      = zgbmgr.net_repair
+zcl.bind_table      = zgbmgr.bind_table
 
 -- Foundation Command IDs
 zcl.READ                                   = 0x00
@@ -288,9 +290,9 @@ end
 
 -- control  :0  attr    1 ctrl
 
-function zcl.send(ackfn,mac,ep,clust,control,cmd,data)
+function zcl.send(ackfn,mac,ep,clust,control,menu,cmd,data,t)
     
-    local sql = zgbmgr.zcl_send(mac,ep,clust,control,0,cmd,data)
+    local sql = zgbmgr.zcl_send(mac,ep,clust,control,menu,cmd,data)
     
     if sql < 0 then
         return false
@@ -299,26 +301,26 @@ function zcl.send(ackfn,mac,ep,clust,control,cmd,data)
     if not ackfn then
         return true
     end
-    
-    pcallx(__wait_ack,ackfn,mac,ep,clust,sql,500 + math.random(200,512))
+
+    pcallx(__wait_ack,ackfn,mac,ep,clust,sql,t or 500 + math.random(200,512))
     return true
 end
 
 -- ackfn(control,cmd,data,rssi)
 function zcl.cmd(ackfn,mac,ep,clust,cmd,data)
-    return zcl.send(ackfn,mac,ep,clust,1,cmd,data)
+    return zcl.send(ackfn,mac,ep,clust,1,0,cmd,data)
 end
 
 function zcl.read(ackfn,mac,ep,clust,list)
-    return zcl.send(ackfn,mac,ep,clust,0,zcl.READ,read_pack(list))
+    return zcl.send(ackfn,mac,ep,clust,0,0,zcl.READ,read_pack(list))
 end
 
 function zcl.readrsp(mac,ep,clust,data)
-    return zcl.send(nil,mac,ep,clust,0,zcl.READ_RSP,data)
+    return zcl.send(nil,mac,ep,clust,0,0,zcl.READ_RSP,data)
 end
 
 function zcl.write(ackfn,mac,ep,clust,attrid,dtype,data)
-    return zcl.send(ackfn,mac,ep,clust,0,zcl.WRITE,write_pack(attrid,dtype,data))
+    return zcl.send(ackfn,mac,ep,clust,0,0,zcl.WRITE,write_pack(attrid,dtype,data))
 end
 
 function zcl.group_cmd(gid,ep,cluster,control,cmd,data)
@@ -330,7 +332,11 @@ function zcl.broadcast_cmd(ep,cluster,control,cmd,data)
 end
 
 function zcl.exwrite(ackfn,mac,ep,clust,data)
-    return zcl.send(ackfn,mac,ep,clust,0,zcl.EXWRITE,string.pack("B",#data) .. data)
+    return zcl.send(ackfn,mac,ep,clust,0,0,zcl.EXWRITE,string.pack("B",#data) .. data)
+end
+
+function zcl.menuwrite(ackfn,mac,ep,clust,menu,attrid,dtype,data)
+    return zcl.send(ackfn,mac,ep,clust,4,menu,zcl.WRITE,write_pack(attrid,dtype,data),5000)
 end
 
 --mac,ep,cluster,rssi,control,menu,cmd,data

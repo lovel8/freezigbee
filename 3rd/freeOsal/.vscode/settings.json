@@ -1,0 +1,8 @@
+{
+    "files.associations": {
+        "task_event.h": "c",
+        "osal_timer.h": "c",
+        "select.h": "c",
+        "osal_queue.h": "c"
+    }
+}

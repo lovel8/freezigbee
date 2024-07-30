@@ -2,15 +2,17 @@
 -- /usr/lib
 --/etc/config/mqttcfg
 package.path ="/usr/lib/lualib/?.lua"
+-- package.path ="./lualib/?.lua"
 
 local osal     = require "osal"
 
 osal.include("/root/fzigbee")
-
+-- osal.include("./fzigbee")
 
 local aux_core = require("aux_core")
 local zcl      = require("osal_zcl")
 local tpapi    = require("topicapi")
+local bind     = require "bindtab"
 
 local pcallx      = osal.pcall
 
@@ -35,6 +37,7 @@ local function _on_ready(mac,channel)
     
     pcallx(tpapi.net_ok,mac,channel)
     pcallx(tpapi.start,mac)
+    
     osal.timecall(zcl.online,1000)
 end
 
@@ -87,6 +90,12 @@ local function _on_report(mac,ep,cluster,rssi,control,menu,sql,cmd,data)
     tpapi.on_report(mac,ep,cluster,rssi,control&1,menu,sql,cmd,data)
 end
 
+local function _on_bind_info(index,input,output)
+    osal.DBG("bind info :%d input: %s output:%s",index,input,output)
+
+    bind.set_tab(index,input,output)
+end
+
 local list = {
     [zcl.dev_ready]   = _on_ready,
     [zcl.dev_online]  = _on_online,
@@ -96,6 +105,7 @@ local list = {
     [zcl.dev_info]    = _on_dev_info,
     [zcl.dev_rejoin]  = _on_dev_rejoin,
     [zcl.dev_ota_up]  = _on_ota_update,
+    [zcl.bind_info]   = _on_bind_info,
     [zcl.data_report] = _on_report
 }
 -- // "/dev/ttyUSB0"

@@ -1,0 +1,3 @@
+[submodule "freeOsal"]
+	path = freeOsal
+	url = https://github.com/fengtaolovewang/freeOsal.git

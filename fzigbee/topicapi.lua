@@ -3,6 +3,8 @@ local aux_core = require "aux_core"
 local zcl      = require "osal_zcl"
 local mapi     = require("mqttapi")
 local hmqtt    = require("ha_mqtt")
+local bind     = require "bindtab"
+local bndlock  = require "bndlock"
 local lua_udp  = require("osal_udp")
 
 
@@ -21,6 +23,9 @@ local to_json     = osal.json_encode
 local to_table    = osal.json_decode
 
 local topicapi = {}
+
+local version = "1.1.1"
+
 
 local function _rpc_report(gmac,data)
     hmqtt.report("/rpc/" .. gmac,data)
@@ -82,6 +87,13 @@ function topicapi.on_report(mac,ep,cluster,rssi,control,menu,sql,cmd,data)
 
     local report = mapi.on_report(mac,ep,cluster,control,cmd,data)
 
+    if not report then
+        report,r = bndlock.on_report(mac,ep,cluster,control,cmd,data)
+        if not report and r then
+            return
+        end
+    end
+
     if report then
         _sensor_push("/report", {Device = hex_to_str(mac),Endpoint = ep,LinkQuality = rssi,report = report})
     else
@@ -136,7 +148,7 @@ local function _sub_topic_fn()
         end
 
         local gmac ,channel  = zcl.net_info()
-        _topic_ack("/GwInfoAck", {Id = cmd.Id,Device = hex_to_str(gmac),channel = channel})
+        _topic_ack("/GwInfoAck", {Id = cmd.Id,Device = hex_to_str(gmac),channel = channel,version = version})
     end)
 
     hmqtt.subscribe("zbeacon/discovery",function(data)
@@ -249,8 +261,42 @@ local function _sub_topic_fn()
         local r = mapi.cmd(_ackfn,str_to_hex(order.Device),order.Endpoint,order.Cmd)
 
         if not r then
+            r = bndlock.unlock(_ackfn,str_to_hex(order.Device),order.Endpoint,order.Cmd)
+        end
+
+        if not r then
             _topic_ack("/ZbSendAck",{Id = order.Id,result = "Invalid"})
         end
+    end)
+
+    --[[Id]]
+    hmqtt.subscribe("cmnd/".. gmacstr .."/Bind",function(data)
+
+        local cmd = to_table(data)
+
+        
+        if not is_integer(cmd.index) then
+           
+            return
+        end
+
+        if cmd.index >128 then
+            _topic_ack("/BindAck", {Id = cmd.Id,result = "Invalid"})
+        else
+            _topic_ack("/BindAck", {Id = cmd.Id,result = "ok"})
+        end
+       
+        if not is_string(cmd.input) then
+            bind.appbind(cmd.index,nil,nil)
+            return
+        end
+
+        if not is_string(cmd.output) then
+            bind.appbind(cmd.index,nil,nil)
+            return
+        end
+
+        bind.appbind(cmd.index,cmd.input,cmd.output)
     end)
 
     --[[Device,Endpoint,Id,Info ={name = "Power"}]]
@@ -329,6 +375,19 @@ local function _sub_topic_fn()
         mapi.bdcmd(cmd.Endpoint,cmd.Cmd)
 
         _topic_ack("/BdcmdAck",{Id = cmd.Id,result = "ok"})
+    end)
+
+    --[[Id,Endpoint,Cmd ={}]]
+    hmqtt.subscribe("cmnd/".. gmacstr .."/CGchannel",function(data)
+
+        local cmd = to_table(data)
+
+        if not is_table(cmd.channel) then
+            return 
+        end
+        
+        zcl.setchannel(cmd.channel)
+        _topic_ack("/CGchannelAck",{Id = cmd.Id,result = "ok"})
     end)
 
     --[[Device,Endpoint,Id,Cmd ={control,cluster,cmd,data}]]

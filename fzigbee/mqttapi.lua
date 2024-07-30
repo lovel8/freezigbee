@@ -61,7 +61,7 @@ local attr_list = {
     {tp = zcl.UINT8,   cid = 0x0102, atid = 0x0008,  name = "CurrentPositionLiftPercentage", },
     {tp = zcl.UINT8,   cid = 0x0102, atid = 0x0009,  name = "CurrentPositionTiltPercentage", },
     {tp = zcl.ENUM8,   cid = 0x0102, atid = 0xF002,  name = "WindowMto",    },
-    {tp = zcl.UINT16,   cid = 0x0102, atid = 0xF003,  name = "WindowTbase",    },
+    {tp = zcl.UINT16,   cid = 0x0102, atid = 0xF003, name = "WindowTbase",    },
     
     -- Color Control cluster
     {tp = zcl.UINT8,     cid = 0x0300, atid = 0x0000,  name = "Hue",                   },
@@ -176,6 +176,11 @@ function mqttapi.on_report(mac,ep,cluster,control,cmd,data)
 
             bindtab.on_bind(mqttapi.cmd,hex_to_str(mac),ep,"Alarm",code)
             return {Alarm = code}
+        end
+        
+        if cluster == 0x0501 and cmd == 2 then
+            bindtab.on_bind(mqttapi.cmd,hex_to_str(mac),ep,"Alarm",1)
+            return {Alarm = 1}
         end
 
         return nil
