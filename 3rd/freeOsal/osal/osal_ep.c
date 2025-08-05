@@ -77,7 +77,6 @@ static void osal_ep_send_process(fd_set* fds)
             } else {
                 _clr_fd_to_fds(node->fd, &EP.sfds);
             }
-            return;
         }
     }
 }
@@ -106,7 +105,6 @@ static void _select_fd_to_fds(int time)
 
     int n = select(FD_SETSIZE, &readfds, &setfds, NULL, sletime);
     if(n) {
-
         osal_ep_recive_process(&readfds);
         osal_ep_send_process(&setfds);
     }
@@ -172,6 +170,21 @@ void osal_ep_unbind(struct osal_ep* ep)
         _clr_fd_to_fds(ep->fd, &EP.rfds);
     }
     if(ep->cb_send) {
+        _clr_fd_to_fds(ep->fd, &EP.sfds);
+    }
+}
+
+void osal_ep_unbind_send(struct osal_ep* ep)
+{
+    if(ep == NULL) {
+        return ;
+    }
+
+    if(ep->fd < 0) {
+        return;
+    }
+    
+    if(ep->cb_send  == NULL) {
         _clr_fd_to_fds(ep->fd, &EP.sfds);
     }
 }

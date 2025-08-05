@@ -137,11 +137,10 @@ function mqttcli:publish(topic,qos,retain,data)
   end
   table.insert(pub,data)
 
-  print("push:",topic,data)
-  self.tcp:send( _mqtt_encode(MQTT.TYPE_PUBLISH,0,qos,retain,table.concat(pub)))
+  if 0 < self.tcp:send( _mqtt_encode(MQTT.TYPE_PUBLISH,0,qos,retain,table.concat(pub))) then
+    print("push:",topic,data)
+  end
 end
-
-
 
 function mqttcli:subscribe(topic,qos,ackfn)
 
@@ -152,10 +151,8 @@ function mqttcli:subscribe(topic,qos,ackfn)
   local sub = {}
 
   table.insert(sub,string.pack(">H",_get_pack_id()))
-
   table.insert(sub,string.pack(">H",#topic))
   table.insert(sub,topic)
-
   table.insert(sub,string.pack("B",qos))
 
   self.tcp:send(_mqtt_encode(MQTT.TYPE_SUBSCRIBE,0,1,0,table.concat(sub))) 
@@ -217,7 +214,9 @@ function mqttcli:decode(value)
 
   local mqtt_unpack = {
     [MQTT.TYPE_CONACK]   = function(qos,payload)
-                        pcallx(self.connect_cb,string.unpack("B B",payload))
+                        local a,b = string.unpack("B B",payload)
+                        
+                        pcallx(self.connect_cb,a,b,self)
                         end,
     [MQTT.TYPE_PUBLISH]  = function(qos,payload)
                         local tlen   = string.unpack(">H",payload)
@@ -235,14 +234,14 @@ function mqttcli:decode(value)
 
                         print("recv: mqtt:",topic,data)
                         local fn = self.list[topic]
-                        if fn then
-                          pcallx(fn,data)
-                          return
-                        end
+                          if fn then
+                            pcallx(fn,data,self)
+                            return
+                          end
 
-                        fn = self.topic_cb
+                          fn = self.topic_cb
                           if fn  then
-                          pcallx(fn,topic,qos,data)
+                          pcallx(fn,topic,qos,data,self)
                           end
                         end,
 

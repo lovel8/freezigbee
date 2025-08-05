@@ -402,7 +402,7 @@ int attr_unpack_readack(read_rsp_t* ack, const uint8_t** first, const uint8_t* l
         return -1;
     }
     ack->attr_id = ZNC_RTN_U16(*first, 0);
-    ack->status = (*first)[2];
+    ack->status  = (*first)[2];
     cost += 3;
     if(ack->status == 0) {
         attr_data_t attr;
@@ -411,7 +411,7 @@ int attr_unpack_readack(read_rsp_t* ack, const uint8_t** first, const uint8_t* l
             return ret;
         } else {
             ack->type = attr.type;
-            ack->len = attr.len;
+            ack->len  = attr.len;
             ack->data = attr.data;
             cost += ret;
         }

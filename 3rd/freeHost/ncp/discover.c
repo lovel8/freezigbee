@@ -80,11 +80,11 @@ static void disover_del_eplist(struct dev_base* node)
 static void _SendReadInfo(uint8_t* mac, uint8_t endpoint, uint8_t sql)
 {
     uint8_t buff[32] = {0};
-    uint16_t attrlist[] = {0x0004, 0x0005};
+    uint16_t attrlist[] = {0x0000,0x0001,0x0004, 0x0005,0x0007,0xfffe};
 
     zcl_send(mac, endpoint, 0x0000, 0, 0, sql,
              GLOBAL_CMD_READ, buff,
-             attr_pack_read(buff, 32, attrlist, 2));
+             attr_pack_read(buff, 32, attrlist, 6));
 }
 
 static int discover_timeout_process(void* args)
@@ -209,21 +209,23 @@ int device_info_handle(uint8_t* mac,
 
     const uint8_t* first = buff;
     const uint8_t* last  = buff + len;
-    const uint8_t* mfc   = NULL;
-    const uint8_t* mod   = NULL;
+    uint8_t mfc[32]   = {0};
+    uint8_t mod[32]   = {0};
     uint8_t mfclen = 0;
     uint8_t modlen = 0;
 
     while(!attr_unpack_readack(&rsp, &first, last)) {
         if(rsp.status) {
-            return -1;
+            OSAL_INFO("read status is error :%d",rsp.status);
+            break;
         }
         if(rsp.attr_id == 0x0004) {
-            mfc    = rsp.data;
             mfclen = rsp.len;
-        } else {
-            mod    = rsp.data;
+            memcpy(mfc,rsp.data,mfclen);
+        } 
+        if(rsp.attr_id == 0x0005) {
             modlen = rsp.len;
+            memcpy(mod,rsp.data,modlen);
         }
     }
     disover_del_eplist(item);

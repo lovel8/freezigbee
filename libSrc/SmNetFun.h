@@ -23,13 +23,13 @@ int sm_set_Sock_NoBlock(int nSock);
 
 int sm_tcpBlock_Connect_Ex(struct sockaddr_in* addr, int* flag);
 
+int sm_tcpNoBlock_Connect(struct sockaddr_in* addr, int* flag);
+
 int sm_tcpBlock_Recv(int sockfd, unsigned char* rcvBuf, int bufSize, int rcvSize);
 
 int sm_tcpBlock_Send(int fd, const void* vptr, int n);
 
 int sm_tcpBlock_Accept(int fd, struct sockaddr* sa, socklen_t* salenptr);
-
-int sm_tcpNoBlock_Connect(const char* localHost, const char* localServ, const char* dstHost, const char* dstServ, int timeout_ms);
 
 int sm_tcpNoBlock_Recv(int sockfd, uint8_t* rcvBuf, int bufSize, int rcvSize);
 
@@ -46,6 +46,8 @@ int sm_udp_Send(int hSock, const void* pbuf, int size, struct sockaddr* distAddr
 int sm_create_Sock(int iType);
 
 int sm_get_Host_Ip(int af, char* host);
+
+const char* sm_local_ip(void);
 
 int sm_close_Socket(int fd);
 //

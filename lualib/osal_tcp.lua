@@ -14,11 +14,17 @@ function cli:send(data)
     return tcp.tsend(self.ctx,data)
 end
 
-function cli:bind(recvfunc,notify)
+function cli:bind(recvfunc,notify,connect)
 
     local function _on_notify(fd,ntype)
+        print("tcp type :",ntype)
+
         if ntype == 1  then
             pcallx(notify)
+        end
+
+        if ntype == 0 then
+            pcallx(connect)
         end
     end
 
@@ -33,24 +39,22 @@ function cli:bind(recvfunc,notify)
         pcallx(cb,table.unpack(args))
     end
 
-    osal.wait(0xF6768943,_handle,1)
+    osal.wait(self.sessid,_handle,1)
 end
 
 function cli:reset()
     tcp.tclireset(self.ctx)
 end
 
-function cli:connect(ip)
-    self.ctx = tcp.tcliopen(ip)
-end
-
-function mod.cli_new(ip)
+function mod.cli_new(ip,sessid)
 
     local Object = {}
     
-    Object.ctx = tcp.tcliopen(ip)
+    Object.ctx    = tcp.tcliopen(ip,sessid)
+    Object.sessid = sessid
 
     if not Object.ctx then
+        print("tcp cli is error")
         return nil
     end
     setmetatable( Object, cli )

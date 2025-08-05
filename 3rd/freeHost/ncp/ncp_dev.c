@@ -103,9 +103,24 @@ int  ncp_getDevices_ep(ep_info_t* info, const uint8_t* mac, uint8_t ep)
         _copyNodeinfo(dev_table_Pointer(index), info);
         return 0;
     }
+    return -1;
+}
+
+int ncp_ep_name_set(uint8_t* mac , uint8_t ep, const uint8_t* name, uint8_t nlen)
+{
+    uint16_t index = dev_table_GetIndexFromEui64AndEp((uint8_t*)mac, ep);
+
+    if(nlen > 31){
+        return -1;
+    }
+
+    if(index == DEVICE_TABLE_NULL_NODE_ID) {
+        return -1;
+    }
 
     return -1;
 }
+
 
 int ncp_get_device_info(dev_info_t* info, const uint8_t* mac)
 {
@@ -121,6 +136,23 @@ int ncp_get_device_info(dev_info_t* info, const uint8_t* mac)
     }
     return -1;
 }
+
+
+int ncp_info_name_set(uint8_t* mac , const uint8_t* name, uint8_t nlen)
+{
+    uint16_t index = dev_info_get_index(mac);
+
+    if(nlen > 31){
+        return -1;
+    }
+
+    if(index == DEVICE_TABLE_NULL_NODE_ID) {
+        return -1;
+    }
+
+    return -1;
+}
+
 
 uint16_t ncp_get_device_index(const uint8_t* mac)
 {

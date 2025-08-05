@@ -13,15 +13,14 @@
 #include "lua_zigbeepush.h"
 #include "mbedtls/aes.h"
 
-
+int mdns_start(void);
 
 static void _ready(void* args)
 {
     ncp_info_t info = {0};
+
     ncp_get_netinfo(&info);
-
     lua_dev_ready(info.mac, info.Channel);
-
     ncp_getjoineddev();
 }
 
@@ -83,7 +82,6 @@ static void _ota_block(void* args, uint32_t index, uint8_t len)
     OSAL_DBG("index code :%u::%d", index, zcl_ota_block(index, len));
 }
 
-
 static void _ota_update(void* args, const uint8_t* mac, uint8_t ep, uint32_t max, uint32_t now)
 {
     lua_ota_update(mac, ep, max, now);
@@ -95,9 +93,14 @@ static void _dev_info(void* args, const uint8_t* mac, const uint8_t* mfc,
     lua_dev_info(mac, mfc, mlen, mode, len);
 }
 
-static void _bind_info(void* args, uint8_t index, const uint8_t* input, uint16_t inlen, const uint8_t* output, uint8_t outlen)
+static void _bind_info(void* args, uint8_t index, uint16_t gpid,uint8_t scenid,const uint8_t* name, uint16_t namelen,const uint8_t* input, uint16_t inlen, const uint8_t* output, uint16_t outlen)
 {
-    lua_bind_info(index, input, inlen, output, outlen);
+    lua_bind_info(index, gpid,scenid,name,namelen,input, inlen, output, outlen);
+}
+
+static void _group_info(void* args, uint8_t index, uint16_t gpid,const uint8_t* name, uint16_t namelen, const uint8_t* info, uint16_t infoname)
+{
+    lua_group_info(index, gpid,name,namelen,info,infoname);
 }
 
 static zcl_cb_t zclcb = {
@@ -114,6 +117,7 @@ static zcl_cb_t zclcb = {
     .ota_update = _ota_update,
     .dev_info   = _dev_info,
     .bind_info  = _bind_info,
+    .group_info = _group_info,
 };
 
 int ncp_uart_start(const char* dev, const char* dev_path, int bps)
@@ -133,6 +137,8 @@ int main(int argc, char* argv[])
         return -1;
     }
 
+    mdns_start();
+    
     while(1) {
         host_poll();
     }

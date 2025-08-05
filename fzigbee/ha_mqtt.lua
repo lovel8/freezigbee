@@ -19,188 +19,46 @@ local hex_to_str  = aux_core.HexToStr
 local to_json     = osal.json_encode
 local to_table    = osal.json_decode
 
-local dev_tcp_cli    = nil
-local mqtt_cli = nil 
-
-local instance_list = {}
-local tocpic_list   = {}
-local net_info_st   = false
 local namespace     = {}
-local mqgw            = nil
-local mqgwlist        = {}
+
+local dev_tcp_local_cli    = nil
+local mqtt_local_cli       = nil 
+
+local dev_tcp_cli    = nil
+local mqtt_cli       = nil 
 
 local tcp_last        = ""
+local tcp_local_last  = ""
 
-local function _push_online_info(dev)
-    if not mqtt_cli then
-        return
-    end
-    if dev.set_cb  then
-        mqtt_cli:subscribe(dev.info.cmd_t,0,dev.set_cb)
-    end
-
-    if dev.reg_cb then
-        pcallx(dev.reg_cb)
-    end
-end
-
-local function _push_regist_info(dev)
-    if not mqtt_cli then
-        return
-    end
-    mqtt_cli:publish(dev.cfg,0,0,to_json(dev.info))
-    _push_online_info(dev)
-end
-
-local function _push_offline_info(dev)
-    if not mqtt_cli then
-        return
-    end
-    if dev.set_cb then     
-        mqtt_cli:unsubscribe(dev.info.cmd_t,0)
-    end
-
-    if dev.unreg_cb then
-        pcallx(dev.unreg_cb)
-    end
-    mqtt_cli:publish(dev.cfg,0,0,nil)
-end
-
-
-local function _devlist_regist(list)
-
-    osal.table_foreach(list,function(k,v)
-
-        osal.array_foreach(v,function(dev)
-            _push_regist_info(dev)
-        end)
-    end)
-end
-
-local function _devlist_left(list)
-
-    osal.table_foreach(list,function(k,v)
-        osal.array_foreach(v,function(dev)
-            _push_offline_info(dev)
-        end)
-    end)
-end
-
-function namespace.gw(dev)
-    mqgw = dev
-end
-
-function namespace.online()
-
-    net_info_st = true
-
-    if not mqgw then
-        return
-    end
-
-    osal.array_foreach(mqgw,function(dev)
-        _push_regist_info(dev)
-    end)
-
-    _devlist_regist(mqgwlist)
-    _devlist_regist(instance_list)
-end
-
-
-function namespace.regist(dev,cfg,info,set_cb,reg_cb,unreg_cb)
+function namespace.subscribe(ctx,topic,cb)
     
-    if not is_table(dev) then
-        error("reg error dev")
-    end
-
-    table.insert(dev,{ 
-                        info      = info,
-                        set_cb    = set_cb,
-                        reg_cb    = reg_cb,
-                        unreg_cb  = unreg_cb,
-                        cfg       = cfg
-                    })
+    ctx:subscribe(topic,0,cb)
 end
 
-function namespace.gbind(mac,dev)
-
-    if not is_table(dev) then
-        error("bind error dev")
-    end
-
-    mqgwlist[mac] = dev
+function namespace.ack(ctx,topic,payload)
+    ctx:publish(topic,0,0,payload)
 end
 
-
-function namespace.gunbind()
-
-    _devlist_left(mqgwlist)
-end
-
--- instance
-function namespace.bind(mac,dev)
-
-    if not is_table(dev) then
-        error("bind error dev")
-    end
-
-    instance_list[mac] = dev
-
-    print("bind:",net_info_st)
-
-    if net_info_st  then
-        
-        osal.array_foreach(dev,function(v)
-            _push_regist_info(v)
-        end)
-    end
-end
-
-function namespace.unbind(mac)
-
-    local dev = instance_list[mac]
-
-    osal.array_foreach(dev,function(v)
-        _push_offline_info(v)
-    end)
-    instance_list[mac] = nil
-end
-
-
-function namespace.offline()
-
-    _devlist_left(instance_list)
-
-end
-
-function namespace.subscribe(topic,cb)
-    if not mqtt_cli then
-        return
-    end
-
-    mqtt_cli:subscribe(topic,0,cb)
-end
-
-function namespace.unsubscribe(topic)
-    if not mqtt_cli then
-        return
-    end
-    mqtt_cli:unsubscribe(topic,0)
-end
 --{"mac": "012345678"}
 
 function namespace.report(topic,payload)
-    if not mqtt_cli then
-        return
+    if mqtt_cli then
+        mqtt_cli:publish(topic,0,0,payload)
     end
-    mqtt_cli:publish(topic,0,0,payload)
+
+    if mqtt_local_cli then
+        mqtt_local_cli:publish(topic,0,0,payload)
+    end 
 end
 
 function namespace.push_retain(topic,payload)
-    if not mqtt_cli then
-        return
+    if  mqtt_cli then
+        mqtt_cli:publish(topic,0,1,payload)
     end
-    mqtt_cli:publish(topic,0,1,payload)
+   
+    if  mqtt_local_cli then
+        mqtt_local_cli:publish(topic,0,1,payload)
+    end
 end
 
 --------------------------------------------------------------------------
@@ -217,14 +75,14 @@ local function rmqttcfg(name)
     return string.match( info, "[%w%p]+" )
 end
 
-local function unpack_package(text)
+local function unpack_package(mqcli,text)
     local size = #text
     
 	if size < 2 then
 		return nil, text
     end
     
-    local l,s = mqtt_cli:plen(text)
+    local l,s = mqcli:plen(text)
     
 	if not l then
 		return nil, text
@@ -232,16 +90,22 @@ local function unpack_package(text)
 	return text:sub(1,l-1+s), text:sub(l+s)
 end
 
-function namespace.start(connectfn,willtp,willmsg,mac)
+--0xF6768943
+function namespace.start(connectfn,willtp,willmsg,mac,sessin_id)
 
     if dev_tcp_cli then
         print("mqtt is set")
         return
     end
 
-    local uri    = rmqttcfg("url")
-    local user   = rmqttcfg("user")
-    local passwd = rmqttcfg("passwd")
+    local uri    =  rmqttcfg("url")
+    local user   =  rmqttcfg("user")
+    local passwd =  rmqttcfg("passwd")
+
+    if uri == "tcp://127.0.0.1:8883" then
+        osal.DBG("local mqtt is set %s",uri);
+        return
+    end
 
     if not uri then
         error("uri is error")
@@ -252,26 +116,22 @@ function namespace.start(connectfn,willtp,willmsg,mac)
     end
 
     if not is_string(willtp) then
-
         error("willtp is nil")
     end
 
     if not is_string(willmsg) then
-
         error("willmsg is nil")
     end
 
     osal.DBG("mqtt start:%s %s %s",uri,user,passwd)
-    
     local mac_str = aux_core.HexToStr(mac)
 
     local function _on_tcp_recv(fd,data)
-        
         tcp_last = tcp_last..data
 
         while true do
             local v
-            v, tcp_last = unpack_package(tcp_last)
+            v, tcp_last = unpack_package(mqtt_cli,tcp_last)
             if not v then
                 break
             end
@@ -282,52 +142,126 @@ function namespace.start(connectfn,willtp,willmsg,mac)
     local function _re_connect()
 
         osal.fork(function()
-            dev_tcp_cli:connect(uri)
-
-            if not dev_tcp_cli.ctx then
-                return 0
-            end
-            mqtt_cli:connect(user,passwd,mac_str,180,willtp,willmsg)
-
+            dev_tcp_cli:reset()
             return -1
         end,3000)
     end
 
     local function _on_tcp_lost()
-        net_info_st   = false
-        print("tcp lost--------------------")
         pcallx(_re_connect)
     end
 
     local  function _on_recv_topic(topic,qos,payload)
 
-        local cb = tocpic_list[topic]
+    end
 
-        if cb then
-            osal.DBG("recv %s %s",topic,payload)
-            pcallx(cb,payload)
-        end
+    local function _on_tcp_connect()
+        mqtt_cli:connect(user,passwd,mac_str,180,willtp,willmsg)
     end
 
     osal.fork(function()
-    
-        dev_tcp_cli = lua_tcp.cli_new(uri)
+        dev_tcp_cli = lua_tcp.cli_new(uri,sessin_id)
 
         if not dev_tcp_cli then
             print("error ip --")
-            return 5000
+            return 10000
         end
 
-        dev_tcp_cli:bind(_on_tcp_recv,_on_tcp_lost)
+        dev_tcp_cli:bind(_on_tcp_recv,_on_tcp_lost,_on_tcp_connect)
 
         mqtt_cli    =  mqtt.new(dev_tcp_cli,connectfn,_on_recv_topic)
         mqtt_cli:connect(user,passwd,mac_str,180,willtp,willmsg)
         return -1
-    end,50)
+    end,500)
 
     osal.fork(function()
         if mqtt_cli then
             mqtt_cli:ping()
+        end
+        return 0
+    end,30000)
+end
+
+
+function namespace.localstart(connectfn,willtp,willmsg,mac,sessin_id)
+
+    if mqtt_local_cli then
+        print("mqtt is set")
+        return
+    end
+
+    if not is_function(connectfn) then
+        error("connectfn is nil")
+    end
+
+    if not is_string(willtp) then
+        error("willtp is nil")
+    end
+
+    if not is_string(willmsg) then
+        error("willmsg is nil")
+    end
+
+    local uri    =  "tcp://127.0.0.1:8883"
+    local user   =  "zbgw01"
+    local passwd =  "zbeacon123"
+
+    osal.DBG("mqtt local start:%s %s %s",uri,user,passwd)
+    
+    local mac_str = aux_core.HexToStr(mac)
+
+    local function _on_tcp_recv(fd,data)
+        
+        tcp_local_last = tcp_local_last..data
+
+        while true do
+            local v
+            v, tcp_local_last = unpack_package(mqtt_local_cli,tcp_local_last)
+            if not v then
+                break
+            end
+            mqtt_local_cli:decode(v)
+        end
+    end
+
+    local function _re_connect()
+
+        osal.fork(function()
+            dev_tcp_local_cli:reset()
+            return -1
+        end,3000)
+    end
+
+    local function _on_tcp_lost()
+        pcallx(_re_connect)
+    end
+
+    local  function _on_recv_topic(topic,qos,payload)
+
+    end
+
+    local function _on_tcp_connect()
+        mqtt_local_cli:connect(user,passwd,mac_str,180,willtp,willmsg)
+    end
+
+    osal.fork(function()
+    
+        dev_tcp_local_cli = lua_tcp.cli_new(uri,sessin_id)
+
+        if not dev_tcp_local_cli then
+            print("error ip --")
+            return 10000
+        end
+
+        dev_tcp_local_cli:bind(_on_tcp_recv,_on_tcp_lost,_on_tcp_connect)
+        mqtt_local_cli    =  mqtt.new(dev_tcp_local_cli,connectfn,_on_recv_topic)
+
+        return -1
+    end,50)
+
+    osal.fork(function()
+        if mqtt_local_cli then
+            mqtt_local_cli:ping()
         end
         return 0
     end,30000)

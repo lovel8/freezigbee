@@ -41,9 +41,9 @@ local k = setmetatable({},m)
 
 print(k.a)
 --[[
-osal.timecall(2000,function()
+osal.timecall(function()
 	print("tim out lua")
-end)
+end，2000)
 ]]
 local tab = {1,2,3,4,5}
 

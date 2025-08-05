@@ -64,7 +64,7 @@ typedef struct {
     EUI64       eui64;
     uint8_t     endpoint;
     uint8_t     clusterOutStartPosition;
-    uint16_t clusterIds[DEVICE_TABLE_CLUSTER_SIZE];
+    uint16_t    clusterIds[DEVICE_TABLE_CLUSTER_SIZE];
 } dev_tab_Entry;
 
 typedef struct {
@@ -75,16 +75,28 @@ typedef struct {
 } dev_info_Entry;
 
 typedef struct {
+    uint16_t  gpid;
+    uint8_t   sceneid;
     uint16_t  inlen;
     uint16_t  outlen;
-    uint8_t*     input;
-    uint8_t*     output;
+    uint16_t  namelen;
+    uint8_t*  input;
+    uint8_t*  output;
+    uint8_t*  name;
 } dev_bind_Entry;
+
+typedef struct {
+    uint16_t  gpid;
+    uint16_t  infolen;
+    uint16_t  namelen;
+    uint8_t*  info;
+    uint8_t*  name;
+} dev_group_Entry;
 
 
 #define DEVICE_TABLE_DEVICE_TABLE_SIZE  512
 #define DEVICE_TABLE_DEVICE_INFO_SIZE   256
-#define DEVICE_TABLE_BIND_SIZE          128
+#define DEVICE_TABLE_BIND_SIZE          256
 
 #define DEVICE_TABLE_NULL_NODE_ID       0xffff
 #define DEVICE_TABLE_NULL_INDEX         0xffff
@@ -159,8 +171,14 @@ void dev_info_online(void);
 uint16_t dev_info_get_index(const uint8_t* mac);
 void dev_info_set(uint8_t* mac , const uint8_t* mfc, uint8_t mlen, const uint8_t* mode, uint8_t len);
 
+void bind_info_set(uint8_t index ,uint16_t gpid, uint8_t scenid,const uint8_t* name, uint16_t namelen, 
+                             const uint8_t* input, uint16_t inlen, const uint8_t* output, uint16_t outlen);
 
-void bind_info_set(uint8_t index , const uint8_t* input, uint16_t inlen, const uint8_t* output, uint8_t outlen);
 void bind_info_all(void);
 void bind_info_clear(void);
+
+
+void group_info_set(uint8_t index ,uint16_t gpid, const uint8_t* name, uint16_t namelen, const uint8_t* info, uint16_t infolen);
+void group_info_all(void);
+void group_info_clear(void);
 #endif //__DEVICE_TABLE_H

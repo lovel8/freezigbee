@@ -45,9 +45,7 @@ function osal.random(sc,ec)
     while n == random_cnt do
         n = math.random(sc,ec)
     end
-
     random_cnt = n
-
     return random_cnt
 end
 ------------------------------------------------------------------------
@@ -71,7 +69,6 @@ osal.pstart = assert(profile.start)
 ------------------------------------------------------------------------------
 
 function osal.WRN(fmt,...)
-	
 	c.log("WARNING",string.format(fmt,...))
 end
 function osal.INFO(fmt,...)
@@ -156,7 +153,13 @@ function osal.fork(ackfn,ti)
 			osal.awake(session)
 			return
 		end
-		c.timeout(session,ti)
+		if r == 0 then
+			c.timeout(session,ti)
+		end
+		
+		if r > 0 then
+			c.timeout(session,r)
+		end
 	end
 
 	osal.wait(session,_cycle,1)
@@ -220,12 +223,10 @@ end
 
 
 function osal.json_encode(tab)
-
 	return JSON.encode(tab)
 end
 
 function osal.json_decode(str)
-
 	return JSON.decode(str)
 end
 
@@ -240,7 +241,6 @@ end
 function osal.array_pack(...)
 	
 	local r = table.pack( ... )
-
 	for i = 1, r.n ,1 do
 		if Is_Nil( r[ i ] ) then
 			r[ i ] = null

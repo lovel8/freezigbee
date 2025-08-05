@@ -13,7 +13,7 @@
 static int _tcp_client_open(net_addr_t* addr)
 {
     int status = 1;
-    int fd = sm_tcpBlock_Connect_Ex((struct sockaddr_in*)&addr->addr.s, &status);
+    int fd = sm_tcpNoBlock_Connect((struct sockaddr_in*)&addr->addr.s, &status);
 
     if(fd > 0) {
         addr->flags = CLIENT;
@@ -50,9 +50,11 @@ static int _tcp_recv(int fd, uint8_t* data)
 static void cb_on_recv(void* args, int fd)
 {
     net_tcp_t* point = args;
+
     if(0 == (point->addr.flags & CONNECT)) {
         return;
     }
+
     if(point->addr.flags & SERVER) {
 
         union sockaddr_all addr;
@@ -69,7 +71,6 @@ static void cb_on_recv(void* args, int fd)
         }
         return;
     }
-
     uint8_t buff[OC_PDU_SIZE];
     int len = _tcp_recv(fd, buff);
     if(len < 0) {
@@ -82,6 +83,41 @@ static void cb_on_recv(void* args, int fd)
     if(len > 0) {
         if(point->h.cli.recv) {
             point->h.cli.recv(point, buff, len);
+        }
+    }
+}
+
+static void cb_on_send(void* args, int fd)
+{
+    net_tcp_t* point = args;
+
+    if(0 == (point->addr.flags & CONNECT)) {
+        OSAL_DBG("cb_on_send IS CONNECT %d",fd);
+
+        int error = -1;
+        socklen_t len = sizeof(error);
+
+        if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &len) < 0) {
+            perror("getsockopt failed");
+        }
+
+         if(error == 0) {
+            point->addr.flags |= CONNECT;
+            point->h.cli.notify(point, ENDPOINT_UP_NETWORK_EVENT);
+            
+            OSAL_DBG("net_endpoint_open_tcp_client IS CONNECT");
+
+            point->ep.cb_send = NULL;
+            osal_ep_unbind_send(&point->ep);
+            return;
+         }
+
+        OSAL_ERR("连接失败: %s", strerror(error));
+
+        _tcp_close(point);
+
+        if(point->h.cli.notify) {
+            point->h.cli.notify(point, ENDPOINT_DOWN_NETWORK_EVENT);
         }
     }
 }
@@ -111,12 +147,14 @@ net_tcp_t* net_tcp_client_open(const char* endpoint_str, tcp_recv recv, tcp_noti
             return NULL;
         }
 
+        OSAL_INFO("tcp start socket :%s %d",endpoint_str,fd);
+
         point->h.cli.recv       = recv;
         point->h.cli.notify     = notify;
         point->args             = args;
 
         point->ep.fd      = fd;
-        point->ep.cb_send = NULL;
+        point->ep.cb_send = cb_on_send;
         point->ep.cb_recv = cb_on_recv;
         point->ep.args    = point;
         point->addr       = addr;
@@ -133,7 +171,6 @@ net_tcp_t* net_tcp_client_open(const char* endpoint_str, tcp_recv recv, tcp_noti
 
 void net_tcp_close(net_tcp_t* point)
 {
-
     _tcp_close(point);
     osal_mem_free(point);
 }
@@ -147,6 +184,9 @@ int net_tcp_client_reset(net_tcp_t* point)
     point->ep.fd = _tcp_client_open(&point->addr);
 
     if(point->ep.fd > 0) {
+        
+        point->ep.cb_send = cb_on_send;
+        point->ep.cb_recv = cb_on_recv;
         osal_ep_bind(&point->ep);
         return 0;
     }

@@ -19,8 +19,8 @@ int host_start(const zcl_cb_t* handle, const char* dev, const char* path, int bp
         return -1;
     }
 
-    ncp_init(path);
     zcl_regist_handle(handle);
+    ncp_init(path);
 
     return 0;
 }

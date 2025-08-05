@@ -104,10 +104,18 @@ void zcl_cb_rejoin(uint8_t* mac, const uint8_t* mfc, uint8_t mlen, const uint8_t
     }
 }
 
-void zcl_cb_bind(uint8_t index, const uint8_t* input, uint16_t inlen, const uint8_t* output, uint8_t outlen)
+void zcl_cb_bind(uint8_t index,uint16_t  gpid,uint8_t scenid,const uint8_t* name, uint16_t namelen,
+                                const uint8_t* input, uint16_t inlen, const uint8_t* output, uint8_t outlen)
 {
     if(zclctx.bind_info) {
-        zclctx.bind_info(zclctx.args, index, input, inlen, output, outlen);
+        zclctx.bind_info(zclctx.args, index,gpid,scenid,name, namelen, input, inlen, output, outlen);
+    }
+}
+
+void zcl_cb_group(uint8_t index,uint16_t  gpid,const uint8_t* name, uint16_t namelen, const uint8_t* info, uint8_t infolen)
+{
+     if(zclctx.group_info) {
+        zclctx.group_info(zclctx.args, index,gpid, name, namelen, info, infolen);
     }
 }
 
@@ -423,7 +431,6 @@ void zcl_regist_handle(const zcl_cb_t* handle)
 
 int zcl_deldev(const uint8_t* mac)
 {
-
     if(mac == NULL) {
         return -1;
     }
@@ -475,6 +482,14 @@ int zcl_get_ep_dev_info(ep_info_t* info, const uint8_t* mac, uint8_t ep)
     return ncp_getDevices_ep(info, mac, ep);
 }
 
+int zcl_set_ep_dev_name( const uint8_t* mac, uint8_t ep,const uint8_t* name, uint8_t nlen)
+{
+    if(mac == NULL || (nlen == 0)) {
+        return -1;
+    }
+    return ncp_ep_name_set(mac, ep,name,nlen);
+}
+
 int zcl_get_dev_info(dev_info_t* info, const uint8_t* mac)
 {
     if(mac == NULL || (info == NULL)) {
@@ -483,6 +498,16 @@ int zcl_get_dev_info(dev_info_t* info, const uint8_t* mac)
 
     return ncp_get_device_info(info, mac);
 }
+
+int zcl_set_dev_name(uint8_t* mac , const uint8_t* name, uint8_t nlen)
+{
+     if(mac == NULL || (nlen == 0)) {
+        return -1;
+    }
+
+    return ncp_info_name_set(mac,name,nlen);
+}
+
 
 uint16_t zcl_get_dev_index(const uint8_t* mac)
 {

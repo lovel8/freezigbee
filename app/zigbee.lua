@@ -35,7 +35,7 @@ local function _on_ready(mac,channel)
     -- pcallx(gateway.bind,mac)
     -- pcallx(poll_call) --thread 1
 
-    -- zcl.allow_join()
+    zcl.allow_join()
     zcl.online()
 
 end

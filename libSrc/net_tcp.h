@@ -21,6 +21,7 @@ typedef struct net_tcp {
     net_addr_t addr;
     struct osal_ep ep;
     void* args;
+    uint32_t sessin_id;
     union {
         struct {
             tcp_recv recv;

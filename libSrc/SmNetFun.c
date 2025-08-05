@@ -28,6 +28,7 @@
 #include <netinet/tcp.h>
 #include <net/if.h>
 #include "unix_time.h"
+#include <fcntl.h>
 
 #include "SmNetFun.h"
 
@@ -294,8 +295,49 @@ int sm_tcpBlock_Connect_Ex(struct sockaddr_in* addr, int* flag)
     }
     sm_close_Socket(sockfd);
     return -1;
-
 }
+
+int sm_tcpNoBlock_Connect(struct sockaddr_in* addr, int* flag)
+{
+    struct sockaddr_in  r = *addr;
+    int sockfd = sm_create_Sock(1);
+
+
+    if(sockfd < 0) {
+        return -1;
+    }
+
+    int flags = fcntl(sockfd, F_GETFL, 0);
+
+    if (flags == -1) {
+        perror("fcntl F_GETFL failed");
+        close(sockfd);
+        return -1;
+    }
+    
+    if (fcntl(sockfd, F_SETFL, flags | O_NONBLOCK) == -1) {
+        perror("fcntl F_SETFL failed");
+        close(sockfd);
+        return -1;
+    }
+
+    int addrLen = sizeof(struct sockaddr);
+    int rt = connect(sockfd, (struct sockaddr*)&r, addrLen);
+
+    if((rt < 0 )&& (errno != EINPROGRESS && errno != EWOULDBLOCK)) {
+        perror("connect failed");
+        close(sockfd);
+        return -1;
+    }
+
+    if(rt == 0){
+        *flag = 0;
+    }
+
+    return sockfd;
+}
+
+
 
 int sm_tcpNoBlock_Recv(int sockfd, uint8_t* rcvBuf, int bufSize, int rcvSize)
 {
@@ -569,7 +611,6 @@ int sm_get_Host_Ip(int af, char* host)
     return dwIp;
 }
 
-
 int sm_close_Socket(int pSock)
 {
     if(pSock > 0) {
@@ -725,6 +766,45 @@ unsigned long sm_ip_Ext_A2N(char* pstrIP)
     return ret;
     #endif
     return 0;
+}
+
+const char* sm_local_ip(void) 
+{
+    static char ip_str[INET_ADDRSTRLEN];
+    int sockfd;
+    struct sockaddr_in serv_addr;
+
+    if ((sockfd = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
+        perror("socket creation failed");
+        return NULL;
+    }
+
+    memset(&serv_addr, 0, sizeof(serv_addr));
+    serv_addr.sin_family = AF_INET;
+    serv_addr.sin_port = htons(80); 
+
+    if (inet_pton(AF_INET, "180.101.50.242", &serv_addr.sin_addr) <= 0) {
+        perror("invalid address");
+        close(sockfd);
+        return NULL;
+    }
+
+    if (connect(sockfd, (struct sockaddr *)&serv_addr, sizeof(serv_addr)) < 0) {
+        
+    }
+
+    struct sockaddr_in local_addr;
+    socklen_t addr_len = sizeof(local_addr);
+    if (getsockname(sockfd, (struct sockaddr *)&local_addr, &addr_len) < 0) {
+        perror("getsockname failed");
+        close(sockfd);
+        return NULL;
+    }
+
+    inet_ntop(AF_INET, &local_addr.sin_addr, ip_str, INET_ADDRSTRLEN);
+    close(sockfd);
+
+    return ip_str;
 }
 
 void  reverse(char   s[])

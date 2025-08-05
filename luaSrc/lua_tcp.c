@@ -11,7 +11,7 @@ static void __tcp_cli_recv(net_tcp_t* tcp,  uint8_t* data, int len)
 {
     lua_State* L = lua_task_get_vm();
 
-    lua_task_setcb(L, tcp_sessin_id, 0);
+    lua_task_setcb(L, tcp->sessin_id, 0);
 
     lua_pushinteger(L, tcp->ep.fd);
     lua_pushlstring(L, (char*)data, len);
@@ -24,7 +24,8 @@ static void __tcp_cli_recv(net_tcp_t* tcp,  uint8_t* data, int len)
 static void __tcp_cli_report(net_tcp_t* tcp, enum net_type type)
 {
     lua_State* L = lua_task_get_vm();
-    lua_task_setcb(L, tcp_sessin_id, 1);
+
+    lua_task_setcb(L, tcp->sessin_id, 1);
 
     lua_pushinteger(L, tcp->ep.fd);
     lua_pushinteger(L, (int)type);
@@ -58,12 +59,16 @@ static int c_lua_tcp_client_open(lua_State* L)
 {
     size_t len          = 0;
     const char* ip      = lua_tolstring(L, 1, &len);
+    int sessin_id       = luaL_checkinteger(L, 2);
+
     net_tcp_t* cli      = net_tcp_client_open(ip, __tcp_cli_recv, __tcp_cli_report, NULL);
 
     if(cli == NULL) {
         lua_pushnil(L);
         return 1;
     }
+
+    cli->sessin_id = sessin_id;
 
     lua_pushlightuserdata(L, cli);
     return 1;
@@ -93,7 +98,6 @@ static int c_lua_tcp_srv_open(lua_State* L)
     lua_pushlightuserdata(L, srv);
     return 1;
 }
-
 
 static int c_lua_tcp_child_open(lua_State* L)
 {

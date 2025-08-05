@@ -20,11 +20,11 @@ zcl.dev_info    = 7
 zcl.dev_ota_up  = 8
 zcl.dev_rejoin  = 9
 zcl.bind_info   = 10
+zcl.group_info  = 11
 
 zcl.CHANGED            = 1
 zcl.UPDATE             = 2
 zcl.FINISH             = 3
-
 zcl.rftick             = 0
 
 zcl.sys_start       = zgbmgr.sys_start      --(dev,bps)
@@ -46,7 +46,8 @@ zcl.online          = zgbmgr.dev_online
 zcl.get_dev_index   = zgbmgr.dev_index
 zcl.cbind           = zgbmgr.cid_bind       --mac,ep,cid
 zcl.net_repair      = zgbmgr.net_repair
-zcl.bind_table      = zgbmgr.bind_table
+zcl.bind_table      = zgbmgr.bind_table     -- bind table info
+zcl.group_table     = zgbmgr.group_table    -- group table info
 
 -- Foundation Command IDs
 zcl.READ                                   = 0x00
@@ -232,7 +233,7 @@ function zcl.readack_unpack(data,func)
     while #str >= 3 do
         local attrid,status = string.unpack("<H B",str)
         
-        str = string.sub(str,4)  -- 2 + 1
+        str = string.sub(str,4)  -- 2 + 1+1
 
         if status == 0  then
             atrdata ,str ,dtype = attr_handle(str)

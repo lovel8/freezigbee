@@ -102,6 +102,7 @@ void ncp_all_online(void)
 {
     dev_info_online();
     bind_info_all();
+    group_info_all();
 }
 
 int ncp_iszdo(uint16_t profileId)

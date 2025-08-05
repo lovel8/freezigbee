@@ -23,6 +23,7 @@ void osal_ep_init(void);
 void osal_ep_poll(int time);
 int osal_ep_bind(struct osal_ep* ep);
 void osal_ep_unbind(struct osal_ep* ep);
+void osal_ep_unbind_send(struct osal_ep* ep);
 
 #ifdef __cplusplus
 }

@@ -217,6 +217,18 @@ static int c_lua_dev_ep_info(lua_State* L)
     return 6;
 }
 
+static int c_lua_set__dev_ep_name(lua_State* L)
+{
+    size_t len         = 0;
+    size_t inlen       = 0;
+
+    unsigned char* mac   = (unsigned char*)lua_tolstring(L, 1, &len);
+    int ep             = luaL_checkinteger(L, 2);
+    unsigned char* name  = (unsigned char*)lua_tolstring(L, 3, &inlen);
+
+    zcl_set_ep_dev_name(mac,ep,name,inlen);
+}
+
 static int c_lua_dev_info(lua_State* L)
 {
     dev_info_t info ;
@@ -233,6 +245,18 @@ static int c_lua_dev_info(lua_State* L)
     lua_pushlstring(L, (char*)&info.mfd[1], info.mfd[0]);
     lua_pushlstring(L, (char*)&info.mid[1], info.mid[0]);
     return 2;
+}
+
+static int c_lua_set_dev_name(lua_State* L)
+{
+    size_t len         = 0;
+    size_t inlen       = 0;
+
+    unsigned char* mac   = (unsigned char*)lua_tolstring(L, 1, &len);
+    unsigned char* name  = (unsigned char*)lua_tolstring(L, 2, &inlen);
+
+    zcl_set_dev_name(mac,name,inlen);
+    return 1;
 }
 
 static int c_lua_dev_all(lua_State* L)
@@ -342,11 +366,34 @@ static int c_lua_bind_info(lua_State* L)
 {
     size_t inlen = 0;
     size_t outlen = 0;
-    int index       = luaL_checkinteger(L, 1);
-    unsigned char* input  = (unsigned char*)lua_tolstring(L, 2, &inlen);
-    unsigned char* output = (unsigned char*)lua_tolstring(L, 3, &outlen);
+    size_t namelen = 0;
 
-    bind_info_set(index, input, inlen, output, outlen);
+    int index       = luaL_checkinteger(L, 1);
+    int gpid        = luaL_checkinteger(L, 2);
+    int sceneid     = luaL_checkinteger(L, 3);
+
+    unsigned char* name  = (unsigned char*)lua_tolstring(L, 4, &namelen);
+    unsigned char* input  = (unsigned char*)lua_tolstring(L, 5, &inlen);
+    unsigned char* output = (unsigned char*)lua_tolstring(L, 6, &outlen);
+
+    bind_info_set(index,gpid,sceneid,name,namelen,input, inlen, output, outlen);
+
+    return 0;
+}
+
+static int c_lua_group_info(lua_State* L)
+{
+    size_t inlen = 0;
+    size_t outlen = 0;
+    int index       = luaL_checkinteger(L, 1);
+    int gpid        = luaL_checkinteger(L, 2);
+
+    unsigned char* name  = (unsigned char*)lua_tolstring(L, 3, &inlen);
+    unsigned char* info  = (unsigned char*)lua_tolstring(L, 4, &outlen);
+
+    group_info_set(index,gpid,name,inlen,info,outlen);
+
+    return 0;
 }
 
 static const luaL_Reg call[] = {
@@ -366,7 +413,9 @@ static const luaL_Reg call[] = {
     {"zcl_isspecfic",     c_lua_zcl_is_specfic},
     {"dev_eplist",        c_lua_dev_ep_list},
     {"dev_ep_info",       c_lua_dev_ep_info},
+    {"set_ep_name",    c_lua_set__dev_ep_name},
     {"dev_info",       c_lua_dev_info},
+    {"set_dev_name",   c_lua_set_dev_name},
     {"dev_all",        c_lua_dev_all},
     {"dev_online",     c_lua_dev_online},
     {"dev_cnt",        c_lua_dev_cnt},
@@ -377,6 +426,7 @@ static const luaL_Reg call[] = {
     {"cid_bind",       c_lua_cid_bind},
     {"net_repair",     c_lua_net_repair},
     {"bind_table",     c_lua_bind_info},
+    {"group_table",    c_lua_group_info},
     {NULL, NULL}
 };
 

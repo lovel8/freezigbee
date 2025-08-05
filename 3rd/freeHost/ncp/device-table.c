@@ -7,7 +7,8 @@ static char dev_tab_patch[32] = DEVICE_TAB_PATCH;
 
 static dev_tab_Entry  deviceTable[DEVICE_TABLE_DEVICE_TABLE_SIZE];
 static dev_info_Entry deviceinfo[DEVICE_TABLE_DEVICE_INFO_SIZE];
-static dev_info_Entry bindinfo[DEVICE_TABLE_BIND_SIZE];
+static dev_bind_Entry bindinfo[DEVICE_TABLE_BIND_SIZE];
+static dev_group_Entry groupinfo[DEVICE_TABLE_BIND_SIZE];
 
 static void clearDeviceTableIndex(uint16_t index);
 
@@ -26,7 +27,10 @@ dev_bind_Entry* bind_info_Pointer(uint16_t index)
     return &bindinfo[index];
 }
 
-
+dev_group_Entry* group_info_Pointer(uint16_t index)
+{
+    return &groupinfo[index];
+}
 
 uint16_t dev_table_GetNodeIdFromIndex(uint16_t index)
 {
@@ -301,7 +305,6 @@ void dev_table_UpdateDeviceState(uint16_t index, uint8_t newState)
 
         // deviceTable[index].state = newState;
         index = dev_table_FindNextEp(index);
-
     }
 }
 // Save/Load the devices
@@ -328,6 +331,7 @@ void dev_table_Save(void)
             for(j = 0; j < 8; j++) {
                 fprintf(fp, "%x ", dev->eui64[j]);
             }
+
             for(j = 0; j < DEVICE_TABLE_CLUSTER_SIZE; j++) {
                 fprintf(fp, "%x ", dev->clusterIds[j]);
             }
@@ -474,8 +478,8 @@ void dev_info_set(uint8_t* mac , const uint8_t* mfc, uint8_t mlen, const uint8_t
 
         memcpy(dev->eui64, mac, 8);
         dev->used   = 1;
-        dev->mfd[0] = mlen;
-        dev->mid[0] = len;
+        dev->mfd[0]  = mlen;
+        dev->mid[0]  = len;
         if(mlen) {
             memcpy(&dev->mfd[1], mfc, mlen);
         }
@@ -486,7 +490,6 @@ void dev_info_set(uint8_t* mac , const uint8_t* mfc, uint8_t mlen, const uint8_t
         return;
     }
 }
-
 
 void dev_info_online(void)
 {
@@ -515,13 +518,18 @@ void dev_bind_Save(void)
     for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
 
         dev_bind_Entry* dev = bind_info_Pointer(i);
-        if(dev->inlen == 0) {
+
+        if((dev->inlen == 0) && (dev->outlen == 0)) {
             continue;
         }
+        fprintf(fp, "%x ", dev->gpid);
+        fprintf(fp, "%x ", dev->sceneid);
         fprintf(fp, "%x ", dev->inlen);
         fprintf(fp, "%s ", dev->input);
         fprintf(fp, "%x ", dev->outlen);
         fprintf(fp, "%s ", dev->output);
+        fprintf(fp, "%x ", dev->namelen);
+        fprintf(fp, "%s ", dev->name);
     }
     fprintf(fp, "\r\nffffffff\r\n");
     fclose(fp);
@@ -545,11 +553,18 @@ static void dev_bind_Load(void)
     for(i = 0; i < DEVICE_TABLE_BIND_SIZE && feof(fp) == false; i++) {
 
         dev_bind_Entry* info = bind_info_Pointer(i);
+
         fscanf(fp, "%x", &data);
 
         if(data >= 0xffff) {
             break;
         }
+        info->gpid = data;
+
+        fscanf(fp, "%x", &data);
+        info->sceneid =  (uint8_t)data;
+
+        fscanf(fp, "%x", &data);
         if(data) {
             info->inlen = data;
             info->input = malloc(info->inlen + 1);
@@ -566,13 +581,23 @@ static void dev_bind_Load(void)
                 fscanf(fp, "%s", info->output);
             }
         }
+
+        fscanf(fp, "%x", &data);
+        if(data) {
+            info->namelen = data;
+            info->name    = malloc(info->namelen + 1);
+            if(info->name) {
+                fscanf(fp, "%s", info->name);
+            }
+        }
     }
     fclose(fp);
 }
 
-void bind_info_set(uint8_t index , const uint8_t* input, uint16_t inlen, const uint8_t* output, uint8_t outlen)
+void bind_info_set(uint8_t index ,uint16_t gpid,uint8_t scenid, const uint8_t* name, uint16_t namelen, 
+                             const uint8_t* input, uint16_t inlen, const uint8_t* output, uint16_t outlen)
 {
-    if(index > DEVICE_TABLE_BIND_SIZE) {
+    if(index >= DEVICE_TABLE_BIND_SIZE) {
         return;
     }
 
@@ -584,10 +609,25 @@ void bind_info_set(uint8_t index , const uint8_t* input, uint16_t inlen, const u
     if(bind->output) {
         free(bind->output);
     }
+    if(bind->name) {
+        free(bind->name);
+    }
 
-    bind->inlen  = inlen;
-    bind->outlen = outlen;
+    bind->input  = NULL;
+    bind->output = NULL;
+    bind->name   = NULL;
+    bind->sceneid = scenid;
+    bind->gpid    = gpid;
+    bind->inlen   = inlen;
+    bind->outlen  = outlen;
+    bind->namelen = namelen;
 
+    if(namelen) {
+        bind->name = malloc(bind->namelen + 1);
+        if(bind->name) {
+            memcpy(bind->name, name, namelen);
+        }
+    }
     if(inlen) {
         bind->input = malloc(bind->inlen + 1);
         if(bind->input) {
@@ -611,7 +651,8 @@ void bind_info_all(void)
         dev_bind_Entry* bind = bind_info_Pointer(i);
 
         if(bind->inlen) {
-            zcl_cb_bind(i, bind->input, bind->inlen, bind->output, bind->outlen);
+            zcl_cb_bind(i, bind->gpid,bind->sceneid,bind->name, bind->namelen,
+                           bind->input, bind->inlen, bind->output, bind->outlen);
         }
     }
 }
@@ -622,9 +663,10 @@ void bind_info_clear(void)
     for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
 
         dev_bind_Entry* bind = bind_info_Pointer(i);
-
-        bind->inlen  = 0;
-        bind->outlen = 0;
+        bind->gpid    = 0;
+        bind->inlen   = 0;
+        bind->outlen  = 0;
+        bind->namelen = 0;
 
         if(bind->input) {
             free(bind->input);
@@ -632,10 +674,163 @@ void bind_info_clear(void)
         if(bind->output) {
             free(bind->output);
         }
+        if(bind->name) {
+            free(bind->name);
+        }
     }
     dev_bind_Save();
 }
 
+//-------------------------------------------------------------------------------------------------------------
+
+static void dev_group_Save(void)
+{
+    FILE* fp;
+    int i;
+    uint8_t j;
+    char patch[128] = {0};
+    sprintf(patch, "%s/%s", dev_tab_patch, "group.txt");
+
+    fp = fopen(patch, "w");
+
+    for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
+
+        dev_group_Entry* info = group_info_Pointer(i);
+
+        if(info->infolen == 0) {
+            continue;
+        }
+        fprintf(fp, "%x ", info->gpid);
+        fprintf(fp, "%x ", info->namelen);
+        fprintf(fp, "%s ", info->name);
+        fprintf(fp, "%x ", info->infolen);
+        fprintf(fp, "%s ", info->info);
+    }
+    fprintf(fp, "\r\nffffffff\r\n");
+    fclose(fp);
+}
+
+static void dev_group_Load(void)
+{
+    uint16_t i;
+    uint16_t j;
+    FILE* fp;
+    unsigned int data;
+    char patch[128] = {0};
+
+    sprintf(patch, "%s/%s", dev_tab_patch, "group.txt");
+    fp = fopen(patch, "r");
+
+    if(!fp) {
+        return;
+    }
+
+    for(i = 0; i < DEVICE_TABLE_BIND_SIZE && feof(fp) == false; i++) {
+
+        dev_group_Entry* info = group_info_Pointer(i);
+        fscanf(fp, "%x", &data);
+
+        if(data >= 0xffff) {
+            break;
+        }
+        info->gpid = data;
+        fscanf(fp, "%x", &data);
+
+        if(data) {
+            info->namelen = data;
+            info->name = malloc(info->namelen + 1);
+            if(info->name) {
+                fscanf(fp, "%s", info->name);
+            }
+        }
+        fscanf(fp, "%x", &data);
+
+        if(data) {
+            info->infolen = data;
+            info->info = malloc(info->infolen + 1);
+            if(info->info) {
+                fscanf(fp, "%s", info->info);
+            }
+        }
+    }
+    fclose(fp);
+}
+
+void group_info_set(uint8_t index ,uint16_t gpid, const uint8_t* name, uint16_t namelen, const uint8_t* info, uint16_t infolen)
+{
+    if(index >= DEVICE_TABLE_BIND_SIZE) {
+        return;
+    }
+
+    dev_group_Entry* group = group_info_Pointer(index);
+
+    if(group->name) {
+        free(group->name);
+    }
+    if(group->info) {
+        free(group->info);
+    }
+
+    group->name     = NULL;
+    group->info     = NULL;
+
+    group->gpid     = gpid;
+    group->namelen  = namelen;
+    group->infolen  = infolen;
+ 
+    if(namelen) {
+        group->name = malloc(group->namelen + 1);
+        if(group->name) {
+            memcpy(group->name, name, namelen);
+        }
+    }
+    if(infolen) {
+        group->info = malloc(group->infolen + 1);
+        if(group->info) {
+            memcpy(group->info, info, infolen);
+        }
+    }
+    dev_group_Save();
+}
+
+void group_info_all(void)
+{
+    int i;
+    for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
+
+        dev_group_Entry* group = group_info_Pointer(i);
+
+        // OSAL_DBG("group info all %d\n",group->infolen);
+        if(group->infolen) {
+            zcl_cb_group(i, group->gpid,group->name, group->namelen, group->info, group->infolen);
+        }
+    }
+}
+
+void group_info_clear(void)
+{
+    int i;
+    for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
+
+        dev_group_Entry* group = group_info_Pointer(i);
+        group->gpid   = 0;
+        group->infolen  = 0;
+        group->namelen  = 0;
+        
+        if(group->info) {
+            free(group->info);
+        }
+        if(group->name) {
+            free(group->name);
+        }
+
+        group->info  = NULL;
+        group->name = NULL;
+    }
+    dev_group_Save();
+}
+
+//-------------------------------------------------------------------------------------------------------------
 /**
  * if  devmac = NULL
  * return devnum
@@ -714,8 +909,9 @@ static void bind_info_init(void)
     int i;
     for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
         dev_bind_Entry* bind = bind_info_Pointer(i);
-        bind->inlen  = 0;
-        bind->outlen = 0;
+        bind->inlen   = 0;
+        bind->outlen  = 0;
+        bind->namelen = 0;
 
         if(bind->input) {
             free(bind->input);
@@ -723,8 +919,31 @@ static void bind_info_init(void)
         if(bind->output) {
             free(bind->output);
         }
+        if(bind->name) {
+            free(bind->name);
+        }
         bind->input  = NULL;
         bind->output = NULL;
+        bind->name   = NULL;
+    }
+}
+
+static void group_info_init(void)
+{
+    int i;
+    for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
+        dev_group_Entry* group = group_info_Pointer(i);
+        group->infolen  = 0;
+        group->namelen  = 0;
+
+        if(group->name) {
+            free(group->name);
+        }
+        if(group->info) {
+            free(group->info);
+        }
+        group->info  = NULL;
+        group->name = NULL;
     }
 }
 
@@ -739,10 +958,12 @@ void dev_table_loaddev(const char* path)
     dev_table_Init();
     dev_info_init();
     bind_info_init();
+    group_info_init();
 
     dev_table_Load();
     dev_info_Load();
     dev_bind_Load();
+    dev_group_Load();
 }
 
 
@@ -751,9 +972,11 @@ void dev_table_Clear(void)
     dev_table_Init();
     dev_info_init();
     bind_info_init();
-
+    group_info_init();
+    
     dev_table_Save();
     dev_info_Save();
     dev_bind_Save();
+    dev_group_Save();
 }
 
