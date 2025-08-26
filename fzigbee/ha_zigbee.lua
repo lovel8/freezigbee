@@ -99,16 +99,10 @@ local function _on_report(mac,ep,cluster,rssi,control,menu,sql,cmd,data)
     tpapi.on_report(mac,ep,cluster,rssi,control&1,menu,sql,cmd,data)
 end
 
-local function _on_bind_info(index,gpid,scenid,name,input,output)
+local function _on_db_info(index,info)
     
-    osal.DBG("bind info :%d gpid:%d scenid:%d input: %s output:%s",index,gpid,scenid,input,output)
-    bind.set_tab(index,gpid,scenid,name,input,output)
-end
-
-local function _on_group_info(index,gpid,name,info)
-    
-    osal.DBG("group info index :%d gpid:%d  name: %s info:%s",index,gpid,name,info)
-    bind.set_group(index,gpid,name,info)
+    osal.DBG("info index :%d  dlen:%x,info:%s  ",index,#info,info)
+    bind.set_tab(index,info)
 end
 
 local list = {
@@ -120,8 +114,7 @@ local list = {
     [zcl.dev_info]    = _on_dev_info,
     [zcl.dev_rejoin]  = _on_dev_rejoin,
     [zcl.dev_ota_up]  = _on_ota_update,
-    [zcl.bind_info]   = _on_bind_info,
-    [zcl.group_info]  = _on_group_info,
+    [zcl.db_info]     = _on_db_info,
     [zcl.data_report] = _on_report
 }
 

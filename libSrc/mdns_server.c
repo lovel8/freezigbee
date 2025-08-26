@@ -20,8 +20,8 @@
 
 #define SERVICE_INSTANCE "zbeconGw01._http._tcp.local" 
 #define SERVICE_HOST     "zbeconGw01.local" 
-#define SERVICE_PORT 8080     
-#define TXT_RECORD "path=/"   
+#define SERVICE_PORT     8080     
+#define TXT_RECORD      "path=/"   
 
 
 typedef struct {

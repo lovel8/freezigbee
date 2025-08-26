@@ -19,8 +19,7 @@ zcl.dev_ota_end = 6
 zcl.dev_info    = 7
 zcl.dev_ota_up  = 8
 zcl.dev_rejoin  = 9
-zcl.bind_info   = 10
-zcl.group_info  = 11
+zcl.db_info     = 10
 
 zcl.CHANGED            = 1
 zcl.UPDATE             = 2
@@ -46,8 +45,7 @@ zcl.online          = zgbmgr.dev_online
 zcl.get_dev_index   = zgbmgr.dev_index
 zcl.cbind           = zgbmgr.cid_bind       --mac,ep,cid
 zcl.net_repair      = zgbmgr.net_repair
-zcl.bind_table      = zgbmgr.bind_table     -- bind table info
-zcl.group_table     = zgbmgr.group_table    -- group table info
+zcl.db_bind         = zgbmgr.db_info     -- bind table info
 
 -- Foundation Command IDs
 zcl.READ                                   = 0x00
@@ -366,7 +364,7 @@ local function resp(mac,ep,cluster,rssi,control,menu,sql,cmd,data)
     end
 
     if ctx.mac ~= mac then
-        print("resp status:mac is error")
+        print("resp status:mac is error",hex_to_str( ctx.mac),hex_to_str(mac))
         return false
     end
 

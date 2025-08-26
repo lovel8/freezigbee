@@ -101,8 +101,7 @@ int ncp_get_all_devmac(freezgb_mac* maclist, size_t sz)
 void ncp_all_online(void)
 {
     dev_info_online();
-    bind_info_all();
-    group_info_all();
+    db_info_all();
 }
 
 int ncp_iszdo(uint16_t profileId)

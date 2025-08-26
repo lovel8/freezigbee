@@ -256,7 +256,6 @@ function mqttapi.info(ackfn,mac,ep,info)
 
         zcl.readack_unpack(data, 
           function(attrid,status,dtype,atrdata)
-
             if status then
                 pcallx(ackfn,nil)
                 return
@@ -280,12 +279,10 @@ end
 
 function mqttapi.cmd(ackfn,mac,ep,cmd)
     
-    if cmd.IASWD and cmd.Blink and cmd.Duration then
-
+    if cmd.IASWD and cmd.Blink and cmd.Duration then        
         if cmd.IASWD > 15 then
             return false
         end
-
         if cmd.Blink >1 then
             return false
         end
@@ -300,25 +297,11 @@ function mqttapi.cmd(ackfn,mac,ep,cmd)
         return zcl.cmd(ackfn,mac,ep,0x0004,0x03,string.pack("<H",cmd.delGroup))
     end
 
-    ----------------------------------------------------------------------------------------
-    --5B6D335D
-    if cmd.TTS_Girl then
-        return zcl.exwrite(ackfn,mac,ep,0x0006,str_to_hex("5B6D335D" .. cmd.TTS_Girl))
-    end
-
-    if cmd.TTS_Boy then
-        return zcl.exwrite(ackfn,mac,ep,0x0006,str_to_hex("5B6D35315D" .. cmd.TTS_Boy))
-    end
-
-    if cmd.TTS_Child then
-        return zcl.exwrite(ackfn,mac,ep,0x0006,str_to_hex("5B6D35355D" .. cmd.TTS_Child))
-    end
-
-    if cmd.Volume then
-        return zcl.write(ackfn,mac,ep,0x0006,0xF010,zcl.UINT8,string.pack("B",cmd.Volume))
+    if cmd.addGpScen then
+        return zcl.cmd(ackfn,mac,ep,0x0004,0xf0,string.pack("B <H B <H B <H B <H B",4,cmd.addGpScen[1],cmd.addGpScen[2],cmd.addGpScen[3],cmd.addGpScen[4]))
     end
     ----------------------------------------------------------------------------------------
-    
+
     if cmd.Power then
         return zcl.cmd(ackfn,mac,ep,0x0006,cmd.Power,nil)
     end
@@ -357,6 +340,10 @@ function mqttapi.cmd(ackfn,mac,ep,cmd)
     --PointTime : 0-65535 S
     if cmd.PointTime then
         return zcl.cmd(ackfn,mac,1,0xE000,0xfb,b64_to_str(string.pack("B >H B >H B >H B >H",1,cmd.PointTime[1],3,cmd.PointTime[2],5,cmd.PointTime[3],7,cmd.PointTime[4])))
+    end
+
+    if cmd.scene_relay then
+        return zcl.write(ackfn,mac,ep,0xE001,0xD020,zcl.ENUM8,string.pack("B",cmd.scene_relay))
     end
 
     --1 - 254
@@ -415,7 +402,7 @@ function mqttapi.cmd(ackfn,mac,ep,cmd)
     end
     --[[0-100]]
     if cmd.CurrentPositionLiftPercentage then
-        return zcl.cmd(ackfn,mac,ep,0x0102,0x05,cmd.CurrentPositionLiftPercentage)
+        return zcl.cmd(ackfn,mac,ep,0x0102,0x05,string.pack("B",cmd.CurrentPositionLiftPercentage))
     end
 
     if cmd.WindowMto then
@@ -429,6 +416,24 @@ function mqttapi.cmd(ackfn,mac,ep,cmd)
     if cmd.SwitchType then
         return zcl.write(ackfn,mac,ep,0xE001,0xD030,zcl.ENUM8,string.pack("B",cmd.SwitchType))
     end
+    ----------------------------------------------------------------------------------------
+        --5B6D335D
+    if cmd.TTS_Girl then
+        return zcl.exwrite(ackfn,mac,ep,0x0006,str_to_hex("5B6D335D" .. cmd.TTS_Girl))
+    end
+
+    if cmd.TTS_Boy then
+        return zcl.exwrite(ackfn,mac,ep,0x0006,str_to_hex("5B6D35315D" .. cmd.TTS_Boy))
+    end
+
+    if cmd.TTS_Child then
+        return zcl.exwrite(ackfn,mac,ep,0x0006,str_to_hex("5B6D35355D" .. cmd.TTS_Child))
+    end
+
+    if cmd.Volume then
+        return zcl.write(ackfn,mac,ep,0x0006,0xF010,zcl.UINT8,string.pack("B",cmd.Volume))
+    end
+    ----------------------------------------------------------------------------------------
     return false
 end
 
@@ -452,7 +457,7 @@ function mqttapi.group(gid,cmd)
     end
 
     if cmd.tycolorTemperatureMireds then
-        zcl.group_cmd(gid,0xff,0x0300,1,0xE0,string.pack("<H",cmd.colorTemperatureMireds))
+        zcl.group_cmd(gid,0xff,0x0300,1,0xE0,string.pack("<H",cmd.tycolorTemperatureMireds))
     end
 
     if cmd.tycolorcode then
@@ -464,15 +469,19 @@ function mqttapi.group(gid,cmd)
     end
     --[[0-100]]
     if cmd.CurrentPositionLiftPercentage then
-        zcl.group_cmd(gid,0xff,0x0102,1,0x05,cmd.CurrentPositionLiftPercentage)
+        zcl.group_cmd(gid,0xff,0x0102,1,0x05,string.pack("B",cmd.CurrentPositionLiftPercentage))
     end
 
     if cmd.SceneStore then
-        zcl.group_cmd(gid,0xff,0x0005,1,0x04,string.pack("B",cmd.SceneStore))
+        zcl.group_cmd(gid,0xff,0x0005,1,0x04,string.pack("<H B",gid,cmd.SceneStore))
+    end
+
+    if cmd.SceneRemove then
+        zcl.group_cmd(gid,0xff,0x0005,1,0x02,string.pack("<H B",gid,cmd.SceneRemove))
     end
 
     if cmd.SceneCall then
-        zcl.group_cmd(gid,0xff,0x0005,1,0x05,string.pack("B",cmd.SceneCall))
+        zcl.group_cmd(gid,0xff,0x0005,1,0x05,string.pack("<H B",gid,cmd.SceneCall))
     end
     return true
 end
@@ -491,7 +500,6 @@ function mqttapi.bdcmd(ep,cmd)
     if cmd.colorTemperatureMireds then
         zcl.broadcast_cmd(ep,0x0300,1,0xE0,string.pack("<H",cmd.colorTemperatureMireds))
     end
-    
     return true
 end
 

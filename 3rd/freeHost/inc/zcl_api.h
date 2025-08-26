@@ -46,9 +46,7 @@ typedef struct zcl_cb {
                      const zcldata_t* cmd,
                      const void* data,
                      uint8_t len); //recv zcl msg
-    void (*bind_info)(void* args, uint8_t index, uint16_t gpid,uint8_t scenid,const uint8_t* name, uint16_t namelen,
-                                    const uint8_t* input, uint16_t inlen, const uint8_t* output, uint16_t outlen);
-    void (*group_info)(void* args, uint8_t index, uint16_t gpid,const uint8_t* name, uint16_t namelen, const uint8_t* info, uint16_t infoname);
+    void (*db_info)(void* args, uint16_t index, const uint8_t* info, uint16_t infoname);
     void (*ota_st)(void* args, const uint8_t* mac, uint8_t ep, uint8_t status);
     void (*ota_block)(void* args, uint32_t index, uint8_t len);
     void (*ota_update)(void* args, const uint8_t* mac, uint8_t ep, uint32_t max, uint32_t now);

@@ -6,7 +6,7 @@ local hmqtt    = require "ha_mqtt"
 local bind     = require "bindtab"
 local bndlock  = require "bndlock"
 local tuyadp   = require "tuya"
-
+local dname    = require "devname"
 
 local pcallx      = osal.pcall
 
@@ -23,7 +23,7 @@ local to_json     = osal.json_encode
 local to_table    = osal.json_decode
 
 local topicapi = {}
-local version  = "1.1.6"
+local version  = "1.1.9"
 
 local promitjoin_senssion = nil
 
@@ -59,17 +59,32 @@ local function _promitjoin()
 end
 
 function topicapi.devleft(mac)
-    _sensor_push("/leave",{Device = hex_to_str(mac)})
-    mapi.report("leave",{mac = hex_to_str(mac)})
+
+    local strmac = hex_to_str(mac)
+
+    bind.devleft(strmac)
+    
+    _sensor_push("/leave",{Device = strmac})
+    mapi.report("leave",{mac = strmac})
 end
 
 function topicapi.devinfo(mac,mfd,mid)
-    _sensor_push("/join",{Device = hex_to_str(mac),mfd = mfd,mid = mid})
+
+    local strmac = hex_to_str(mac)
+    local dn,swn ,dmfd,dmid = dname.defname(strmac,mfd,mid)
+                    dn,swn  = bind.name(strmac,dn,swn)
+
+    _sensor_push("/join",{Device = strmac,mfd = dmfd,mid = dmid,devname = dn,switchname = swn})
     mapi.report("join",{mac = hex_to_str(mac),mfd = mfd,mid = mid})
 end
 
 function topicapi.devrejoin(mac,mfd,mid)
-    _sensor_push("/rejoin",{Device = hex_to_str(mac),mfd = mfd,mid = mid})
+
+    local strmac = hex_to_str(mac)
+    local dn,swn ,dmfd,dmid = dname.defname(strmac,mfd,mid)
+                    dn,swn  = bind.name(strmac,dn,swn)
+
+    _sensor_push("/rejoin",{Device = hex_to_str(mac),mfd = dmfd,mid = dmid,devname = dn,switchname = swn})
     mapi.report("rejoin",{mac = hex_to_str(mac),mfd = mfd,mid = mid})
 end
 
@@ -96,7 +111,7 @@ function topicapi.on_report(mac,ep,cluster,rssi,control,menu,sql,cmd,data)
     local report,n,d = mapi.on_report(mac,ep,cluster,control,cmd,data)
 
     if report then
-        bind.on_bind(mac,ep,n,d)
+        bind.on_bind(hex_to_str(mac),ep,n,d)
     end
 
     if not report then
@@ -218,8 +233,12 @@ local function _sub_topic_fn(ctx)
         end
  
         for i = 1, list.n ,1 do
-            local mfd,mid = zcl.get_dev_info(list[i])
-            _topic_ack(ctx,"/ZbInfoAck",{Id = cmd.Id,Device = hex_to_str(list[i]),mfd = mfd,mid = mid})
+            local mfd,mid = zcl.get_dev_info(list[i]) 
+            local strmac  = hex_to_str(list[i])
+            local dn,swn,dmfd,dmid = dname.defname(strmac,mfd,mid)
+                            dn,swn = bind.name(strmac,dn,swn)
+
+            _topic_ack(ctx,"/ZbInfoAck",{Id = cmd.Id,Device = strmac,mfd = dmfd,mid = dmid,devname = dn,switchname = swn})
         end
     end)
 
@@ -280,7 +299,13 @@ local function _sub_topic_fn(ctx)
         end
 
         if not r then
+            r = bind.devcfg(apicmd.Device,apicmd.Endpoint,apicmd.Cmd)
+         end
+
+        if not r then
             _topic_ack(ctx,"/ZbSendAck",{Id = apicmd.Id,result = "Invalid"})
+        else
+            _topic_ack(ctx,"/ZbSendAck", {Id = apicmd.Id,LinkQuality = 230,result = "ok"})
         end
     end)
 
@@ -381,6 +406,22 @@ local function _sub_topic_fn(ctx)
         bind.groupinfo(_ackfn)
     end)
 
+        --[[Id]]
+    hmqtt.subscribe(ctx,"cmnd/".. gmacstr .."/GroupSceneSet",function(data)
+
+        local cmd = to_table(data)
+
+        if not is_table(cmd.info) then
+            return
+        end
+
+        if bind.SceneSet(cmd) then
+             _topic_ack(ctx,"/GroupSceneSetAck", {Id = cmd.Id,result = "ok"})
+        else
+           _topic_ack(ctx,"/GroupSceneSetAck", {Id = cmd.Id,result = "max index"}) 
+        end
+    end)
+
     --[[Device,Endpoint,Id,Info ={name = "Power"}]]
     hmqtt.subscribe(ctx,"cmnd/".. gmacstr .."/Info",function(data)
 
@@ -395,7 +436,15 @@ local function _sub_topic_fn(ctx)
         end
 
         if not is_table(apicmd.Info) then
-            _topic_ack(ctx,"/InfoAck", {Id = apicmd.Id,Device = apicmd.Device,Endpoint = apicmd.Endpoint,result = mapi.dev_attr(apicmd.Device,apicmd.Endpoint)})
+            local info  = mapi.dev_attr(apicmd.Device,apicmd.Endpoint)
+            local scene = bind.sceneinfo(apicmd.Device,apicmd.Endpoint)
+
+            if scene then
+             info = info or {}
+             info.SceneList = scene
+            end
+
+            _topic_ack(ctx,"/InfoAck", {Id = apicmd.Id,Device = apicmd.Device,Endpoint = apicmd.Endpoint,result = info})
             return
         end
 
@@ -468,6 +517,20 @@ local function _sub_topic_fn(ctx)
         _topic_ack(ctx,"/CGchannelAck",{Id = cmd.Id,result = "ok"})
     end)
 
+        --[[Id,Endpoint,Cmd ={}]]
+    hmqtt.subscribe(ctx,"cmnd/".. gmacstr .."/ZbName",function(data)
+
+        local cmd = to_table(data)
+
+        if not is_string(cmd.Device) then
+            return
+        end
+        
+        bind.devname(cmd)
+
+        _topic_ack(ctx,"/ZbNameAck",{Id = cmd.Id,result = "ok"})
+    end)
+
     --[[Device,Endpoint,Id,Cmd ={control,cluster,cmd,data}]]
     hmqtt.subscribe(ctx,"cmnd/".. gmacstr .."/Cmd",function(data)
 
@@ -495,7 +558,7 @@ local function _sub_topic_fn(ctx)
             end
         end
 
-        local r = zcl.send(_ackfn,str_to_hex(apicmd.Device),apicmd.Endpoint,apicmd.Cmd.cluster,apicmd.Cmd.control,apicmd.Cmd.cmd,str_to_hex(apicmd.Cmd.data))
+        local r = zcl.send(_ackfn,str_to_hex(apicmd.Device),apicmd.Endpoint,apicmd.Cmd.cluster,apicmd.Cmd.control,0,apicmd.Cmd.cmd,str_to_hex(apicmd.Cmd.data))
 
         if not r then
             _topic_ack(ctx,"/CmdAck",{Id = apicmd.Id,result = "Invalid"})

@@ -41,6 +41,11 @@ function module.IsTable( value )
 	return "table" == type( value )
 end
 
+function module.IsemptyTable(value)
+	
+    return next(value) == nil
+end
+
 function module.IsUserData( value )
 
 	return "userdata" == type( value )
@@ -174,7 +179,6 @@ function module.StrToHex( value )
 	if module.IsNil( value ) then
 
 		return ""
-
 	end
 
 	assert( module.IsString( value ), "string expected" )

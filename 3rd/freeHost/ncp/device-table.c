@@ -7,8 +7,7 @@ static char dev_tab_patch[32] = DEVICE_TAB_PATCH;
 
 static dev_tab_Entry  deviceTable[DEVICE_TABLE_DEVICE_TABLE_SIZE];
 static dev_info_Entry deviceinfo[DEVICE_TABLE_DEVICE_INFO_SIZE];
-static dev_bind_Entry bindinfo[DEVICE_TABLE_BIND_SIZE];
-static dev_group_Entry groupinfo[DEVICE_TABLE_BIND_SIZE];
+static dev_db_Entry dbinfo[DEVICE_TABLE_BIND_SIZE];
 
 static void clearDeviceTableIndex(uint16_t index);
 
@@ -22,14 +21,9 @@ dev_info_Entry* dev_info_Pointer(uint16_t index)
     return &deviceinfo[index];
 }
 
-dev_bind_Entry* bind_info_Pointer(uint16_t index)
+dev_db_Entry* db_info_Pointer(uint16_t index)
 {
-    return &bindinfo[index];
-}
-
-dev_group_Entry* group_info_Pointer(uint16_t index)
-{
-    return &groupinfo[index];
+    return &dbinfo[index];
 }
 
 uint16_t dev_table_GetNodeIdFromIndex(uint16_t index)
@@ -504,205 +498,26 @@ void dev_info_online(void)
                       dev->mfd[0], &dev->mid[1], dev->mid[0]);
     }
 }
+
 //-------------------------------------------------------------------------------------------------------------
-void dev_bind_Save(void)
+
+static void dev_db_Save(void)
 {
     FILE* fp;
     int i;
     uint8_t j;
     char patch[128] = {0};
-    sprintf(patch, "%s/%s", dev_tab_patch, "bind.txt");
+    sprintf(patch, "%s/%s", dev_tab_patch, "db.txt");
 
     fp = fopen(patch, "w");
 
     for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
 
-        dev_bind_Entry* dev = bind_info_Pointer(i);
-
-        if((dev->inlen == 0) && (dev->outlen == 0)) {
-            continue;
-        }
-        fprintf(fp, "%x ", dev->gpid);
-        fprintf(fp, "%x ", dev->sceneid);
-        fprintf(fp, "%x ", dev->inlen);
-        fprintf(fp, "%s ", dev->input);
-        fprintf(fp, "%x ", dev->outlen);
-        fprintf(fp, "%s ", dev->output);
-        fprintf(fp, "%x ", dev->namelen);
-        fprintf(fp, "%s ", dev->name);
-    }
-    fprintf(fp, "\r\nffffffff\r\n");
-    fclose(fp);
-}
-
-static void dev_bind_Load(void)
-{
-    uint16_t i;
-    uint16_t j;
-    FILE* fp;
-    unsigned int data;
-    char patch[128] = {0};
-
-    sprintf(patch, "%s/%s", dev_tab_patch, "bind.txt");
-    fp = fopen(patch, "r");
-
-    if(!fp) {
-        return;
-    }
-
-    for(i = 0; i < DEVICE_TABLE_BIND_SIZE && feof(fp) == false; i++) {
-
-        dev_bind_Entry* info = bind_info_Pointer(i);
-
-        fscanf(fp, "%x", &data);
-
-        if(data >= 0xffff) {
-            break;
-        }
-        info->gpid = data;
-
-        fscanf(fp, "%x", &data);
-        info->sceneid =  (uint8_t)data;
-
-        fscanf(fp, "%x", &data);
-        if(data) {
-            info->inlen = data;
-            info->input = malloc(info->inlen + 1);
-            if(info->input) {
-                fscanf(fp, "%s", info->input);
-            }
-        }
-
-        fscanf(fp, "%x", &data);
-        if(data) {
-            info->outlen = data;
-            info->output = malloc(info->outlen + 1);
-            if(info->output) {
-                fscanf(fp, "%s", info->output);
-            }
-        }
-
-        fscanf(fp, "%x", &data);
-        if(data) {
-            info->namelen = data;
-            info->name    = malloc(info->namelen + 1);
-            if(info->name) {
-                fscanf(fp, "%s", info->name);
-            }
-        }
-    }
-    fclose(fp);
-}
-
-void bind_info_set(uint8_t index ,uint16_t gpid,uint8_t scenid, const uint8_t* name, uint16_t namelen, 
-                             const uint8_t* input, uint16_t inlen, const uint8_t* output, uint16_t outlen)
-{
-    if(index >= DEVICE_TABLE_BIND_SIZE) {
-        return;
-    }
-
-    dev_bind_Entry* bind = bind_info_Pointer(index);
-
-    if(bind->input) {
-        free(bind->input);
-    }
-    if(bind->output) {
-        free(bind->output);
-    }
-    if(bind->name) {
-        free(bind->name);
-    }
-
-    bind->input  = NULL;
-    bind->output = NULL;
-    bind->name   = NULL;
-    bind->sceneid = scenid;
-    bind->gpid    = gpid;
-    bind->inlen   = inlen;
-    bind->outlen  = outlen;
-    bind->namelen = namelen;
-
-    if(namelen) {
-        bind->name = malloc(bind->namelen + 1);
-        if(bind->name) {
-            memcpy(bind->name, name, namelen);
-        }
-    }
-    if(inlen) {
-        bind->input = malloc(bind->inlen + 1);
-        if(bind->input) {
-            memcpy(bind->input, input, inlen);
-        }
-    }
-    if(outlen) {
-        bind->output = malloc(bind->outlen + 1);
-        if(bind->output) {
-            memcpy(bind->output, output, outlen);
-        }
-    }
-    dev_bind_Save();
-}
-
-void bind_info_all(void)
-{
-    int i;
-    for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
-
-        dev_bind_Entry* bind = bind_info_Pointer(i);
-
-        if(bind->inlen) {
-            zcl_cb_bind(i, bind->gpid,bind->sceneid,bind->name, bind->namelen,
-                           bind->input, bind->inlen, bind->output, bind->outlen);
-        }
-    }
-}
-
-void bind_info_clear(void)
-{
-    int i;
-    for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
-
-        dev_bind_Entry* bind = bind_info_Pointer(i);
-        bind->gpid    = 0;
-        bind->inlen   = 0;
-        bind->outlen  = 0;
-        bind->namelen = 0;
-
-        if(bind->input) {
-            free(bind->input);
-        }
-        if(bind->output) {
-            free(bind->output);
-        }
-        if(bind->name) {
-            free(bind->name);
-        }
-    }
-    dev_bind_Save();
-}
-
-//-------------------------------------------------------------------------------------------------------------
-
-static void dev_group_Save(void)
-{
-    FILE* fp;
-    int i;
-    uint8_t j;
-    char patch[128] = {0};
-    sprintf(patch, "%s/%s", dev_tab_patch, "group.txt");
-
-    fp = fopen(patch, "w");
-
-    for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
-
-        dev_group_Entry* info = group_info_Pointer(i);
+        dev_db_Entry* info = db_info_Pointer(i);
 
         if(info->infolen == 0) {
             continue;
         }
-        fprintf(fp, "%x ", info->gpid);
-        fprintf(fp, "%x ", info->namelen);
-        fprintf(fp, "%s ", info->name);
         fprintf(fp, "%x ", info->infolen);
         fprintf(fp, "%s ", info->info);
     }
@@ -710,7 +525,7 @@ static void dev_group_Save(void)
     fclose(fp);
 }
 
-static void dev_group_Load(void)
+static void dev_db_Load(void)
 {
     uint16_t i;
     uint16_t j;
@@ -718,7 +533,7 @@ static void dev_group_Load(void)
     unsigned int data;
     char patch[128] = {0};
 
-    sprintf(patch, "%s/%s", dev_tab_patch, "group.txt");
+    sprintf(patch, "%s/%s", dev_tab_patch, "db.txt");
     fp = fopen(patch, "r");
 
     if(!fp) {
@@ -727,107 +542,83 @@ static void dev_group_Load(void)
 
     for(i = 0; i < DEVICE_TABLE_BIND_SIZE && feof(fp) == false; i++) {
 
-        dev_group_Entry* info = group_info_Pointer(i);
+        dev_db_Entry* info = db_info_Pointer(i);
         fscanf(fp, "%x", &data);
 
         if(data >= 0xffff) {
             break;
         }
-        info->gpid = data;
-        fscanf(fp, "%x", &data);
-
-        if(data) {
-            info->namelen = data;
-            info->name = malloc(info->namelen + 1);
-            if(info->name) {
-                fscanf(fp, "%s", info->name);
-            }
-        }
-        fscanf(fp, "%x", &data);
-
+ 
         if(data) {
             info->infolen = data;
-            info->info = malloc(info->infolen + 1);
+            info->info    = malloc(info->infolen + 2);
+            fscanf(fp, "%c", &data);
+
             if(info->info) {
-                fscanf(fp, "%s", info->info);
+                // fscanf(fp, "%s", info->info);
+                fgets(info->info,info->infolen+2,fp);
             }
+            data = 0;
+            // OSAL_DBG("load info len i %d:%x %s",info->info[0],info->infolen,info->info);
         }
     }
     fclose(fp);
 }
 
-void group_info_set(uint8_t index ,uint16_t gpid, const uint8_t* name, uint16_t namelen, const uint8_t* info, uint16_t infolen)
+void db_info_set(uint16_t index ,const uint8_t* info, uint16_t infolen)
 {
     if(index >= DEVICE_TABLE_BIND_SIZE) {
         return;
     }
 
-    dev_group_Entry* group = group_info_Pointer(index);
+    dev_db_Entry* db = db_info_Pointer(index);
 
-    if(group->name) {
-        free(group->name);
-    }
-    if(group->info) {
-        free(group->info);
+    if(db->info) {
+        free(db->info);
     }
 
-    group->name     = NULL;
-    group->info     = NULL;
+    db->info     = NULL;
+    db->infolen  = infolen;
 
-    group->gpid     = gpid;
-    group->namelen  = namelen;
-    group->infolen  = infolen;
- 
-    if(namelen) {
-        group->name = malloc(group->namelen + 1);
-        if(group->name) {
-            memcpy(group->name, name, namelen);
-        }
-    }
     if(infolen) {
-        group->info = malloc(group->infolen + 1);
-        if(group->info) {
-            memcpy(group->info, info, infolen);
+        db->info = malloc(db->infolen + 1);
+        if(db->info) {
+            memset(db->info,0,db->infolen + 1);
+            memcpy(db->info, info, infolen);
+        }else{
+           db->infolen  = 0; 
         }
     }
-    dev_group_Save();
+    dev_db_Save();
 }
 
-void group_info_all(void)
+void db_info_all(void)
 {
     int i;
     for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
 
-        dev_group_Entry* group = group_info_Pointer(i);
+        dev_db_Entry* db = db_info_Pointer(i);
 
-        // OSAL_DBG("group info all %d\n",group->infolen);
-        if(group->infolen) {
-            zcl_cb_group(i, group->gpid,group->name, group->namelen, group->info, group->infolen);
+        if(db->infolen) {
+            zcl_cb_db(i,db->info, db->infolen+1);
         }
     }
 }
 
-void group_info_clear(void)
+void db_info_clear(void)
 {
     int i;
     for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
 
-        dev_group_Entry* group = group_info_Pointer(i);
-        group->gpid   = 0;
-        group->infolen  = 0;
-        group->namelen  = 0;
+        dev_db_Entry* db = db_info_Pointer(i);
+        db->infolen  = 0;
         
-        if(group->info) {
-            free(group->info);
+        if(db->info) {
+            free(db->info);
         }
-        if(group->name) {
-            free(group->name);
-        }
-
-        group->info  = NULL;
-        group->name = NULL;
+        db->info  = NULL;
     }
-    dev_group_Save();
+    dev_db_Save();
 }
 
 //-------------------------------------------------------------------------------------------------------------
@@ -904,46 +695,17 @@ static void dev_info_init(void)
     }
 }
 
-static void bind_info_init(void)
+static void db_info_init(void)
 {
     int i;
     for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
-        dev_bind_Entry* bind = bind_info_Pointer(i);
-        bind->inlen   = 0;
-        bind->outlen  = 0;
-        bind->namelen = 0;
+        dev_db_Entry* db = db_info_Pointer(i);
+        db->infolen  = 0;
 
-        if(bind->input) {
-            free(bind->input);
+        if(db->info) {
+            free(db->info);
         }
-        if(bind->output) {
-            free(bind->output);
-        }
-        if(bind->name) {
-            free(bind->name);
-        }
-        bind->input  = NULL;
-        bind->output = NULL;
-        bind->name   = NULL;
-    }
-}
-
-static void group_info_init(void)
-{
-    int i;
-    for(i = 0; i < DEVICE_TABLE_BIND_SIZE; i++) {
-        dev_group_Entry* group = group_info_Pointer(i);
-        group->infolen  = 0;
-        group->namelen  = 0;
-
-        if(group->name) {
-            free(group->name);
-        }
-        if(group->info) {
-            free(group->info);
-        }
-        group->info  = NULL;
-        group->name = NULL;
+        db->info  = NULL;
     }
 }
 
@@ -957,13 +719,11 @@ void dev_table_loaddev(const char* path)
     }
     dev_table_Init();
     dev_info_init();
-    bind_info_init();
-    group_info_init();
+    db_info_init();
 
     dev_table_Load();
     dev_info_Load();
-    dev_bind_Load();
-    dev_group_Load();
+    dev_db_Load();
 }
 
 
@@ -971,12 +731,10 @@ void dev_table_Clear(void)
 {
     dev_table_Init();
     dev_info_init();
-    bind_info_init();
-    group_info_init();
-    
+    db_info_init();
+
     dev_table_Save();
     dev_info_Save();
-    dev_bind_Save();
-    dev_group_Save();
+    dev_db_Save();
 }
 

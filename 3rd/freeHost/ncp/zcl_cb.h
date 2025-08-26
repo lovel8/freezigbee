@@ -94,9 +94,7 @@ void ota_cb_report(uint8_t* mac, uint8_t ep, uint8_t status);
 void ota_cb_block(uint32_t index, uint8_t len);
 void ota_cb_update(uint8_t* mac, uint8_t ep, uint32_t max, uint32_t now);
 
-void zcl_cb_group(uint8_t index,uint16_t  gpid,const uint8_t* name, uint16_t namelen, const uint8_t* info, uint8_t infolen);
-void zcl_cb_bind(uint8_t index,uint16_t  gpid, uint8_t scenid,const uint8_t* name, uint16_t namelen,
-                            const uint8_t* input, uint16_t inlen, const uint8_t* output, uint8_t outlen);
+void zcl_cb_db(uint16_t index,const uint8_t* info, uint16_t infolen);
 #endif
 
 

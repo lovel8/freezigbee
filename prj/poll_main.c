@@ -93,14 +93,9 @@ static void _dev_info(void* args, const uint8_t* mac, const uint8_t* mfc,
     lua_dev_info(mac, mfc, mlen, mode, len);
 }
 
-static void _bind_info(void* args, uint8_t index, uint16_t gpid,uint8_t scenid,const uint8_t* name, uint16_t namelen,const uint8_t* input, uint16_t inlen, const uint8_t* output, uint16_t outlen)
+static void _db_info(void* args, uint16_t index, const uint8_t* info, uint16_t infolen)
 {
-    lua_bind_info(index, gpid,scenid,name,namelen,input, inlen, output, outlen);
-}
-
-static void _group_info(void* args, uint8_t index, uint16_t gpid,const uint8_t* name, uint16_t namelen, const uint8_t* info, uint16_t infoname)
-{
-    lua_group_info(index, gpid,name,namelen,info,infoname);
+    lua_db_info(index, info, infolen);
 }
 
 static zcl_cb_t zclcb = {
@@ -116,8 +111,7 @@ static zcl_cb_t zclcb = {
     .ota_block  = _ota_block,
     .ota_update = _ota_update,
     .dev_info   = _dev_info,
-    .bind_info  = _bind_info,
-    .group_info = _group_info,
+    .db_info    = _db_info,
 };
 
 int ncp_uart_start(const char* dev, const char* dev_path, int bps)

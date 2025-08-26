@@ -104,18 +104,10 @@ void zcl_cb_rejoin(uint8_t* mac, const uint8_t* mfc, uint8_t mlen, const uint8_t
     }
 }
 
-void zcl_cb_bind(uint8_t index,uint16_t  gpid,uint8_t scenid,const uint8_t* name, uint16_t namelen,
-                                const uint8_t* input, uint16_t inlen, const uint8_t* output, uint8_t outlen)
+void zcl_cb_db(uint16_t index,const uint8_t* info, uint16_t infolen)
 {
-    if(zclctx.bind_info) {
-        zclctx.bind_info(zclctx.args, index,gpid,scenid,name, namelen, input, inlen, output, outlen);
-    }
-}
-
-void zcl_cb_group(uint8_t index,uint16_t  gpid,const uint8_t* name, uint16_t namelen, const uint8_t* info, uint8_t infolen)
-{
-     if(zclctx.group_info) {
-        zclctx.group_info(zclctx.args, index,gpid, name, namelen, info, infolen);
+    if(zclctx.db_info) {
+        zclctx.db_info(zclctx.args, index,info, infolen);
     }
 }
 

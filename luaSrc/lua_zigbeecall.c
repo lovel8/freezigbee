@@ -362,39 +362,17 @@ static int c_lua_net_repair(lua_State* L)
     return 0;
 }
 
-static int c_lua_bind_info(lua_State* L)
+static int c_lua_db_info(lua_State* L)
 {
     size_t inlen = 0;
-    size_t outlen = 0;
-    size_t namelen = 0;
-
     int index       = luaL_checkinteger(L, 1);
-    int gpid        = luaL_checkinteger(L, 2);
-    int sceneid     = luaL_checkinteger(L, 3);
 
-    unsigned char* name  = (unsigned char*)lua_tolstring(L, 4, &namelen);
-    unsigned char* input  = (unsigned char*)lua_tolstring(L, 5, &inlen);
-    unsigned char* output = (unsigned char*)lua_tolstring(L, 6, &outlen);
+    unsigned char* info  = (unsigned char*)lua_tolstring(L, 2, &inlen);
 
-    bind_info_set(index,gpid,sceneid,name,namelen,input, inlen, output, outlen);
-
+    db_info_set(index,info,inlen);
     return 0;
 }
 
-static int c_lua_group_info(lua_State* L)
-{
-    size_t inlen = 0;
-    size_t outlen = 0;
-    int index       = luaL_checkinteger(L, 1);
-    int gpid        = luaL_checkinteger(L, 2);
-
-    unsigned char* name  = (unsigned char*)lua_tolstring(L, 3, &inlen);
-    unsigned char* info  = (unsigned char*)lua_tolstring(L, 4, &outlen);
-
-    group_info_set(index,gpid,name,inlen,info,outlen);
-
-    return 0;
-}
 
 static const luaL_Reg call[] = {
     {"sys_reset",         c_lua_sys_reset},
@@ -425,8 +403,7 @@ static const luaL_Reg call[] = {
     {"sys_start",      c_lua_sys_start},
     {"cid_bind",       c_lua_cid_bind},
     {"net_repair",     c_lua_net_repair},
-    {"bind_table",     c_lua_bind_info},
-    {"group_table",    c_lua_group_info},
+    {"db_info",         c_lua_db_info},
     {NULL, NULL}
 };
 

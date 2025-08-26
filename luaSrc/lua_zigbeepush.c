@@ -12,8 +12,7 @@ enum zcl_type {
     zcl_dev_info,
     zcl_dev_ota_update,
     zcl_dev_rejoin,
-    zcl_bind_info,
-    zcl_group_info
+    zcl_db_info
 };
 
 static uint32_t zcl_session = 0xF6768941;
@@ -112,35 +111,16 @@ void lua_dev_rejoin(const uint8_t* mac, const uint8_t* mfc, uint8_t mlen, const 
     }
 }
 
-void lua_bind_info(uint8_t index,uint16_t gpid, uint8_t scenid,const uint8_t* name, uint16_t namelen,
-                  const uint8_t* in, const uint16_t inlen, const uint8_t* out, const uint16_t outlen)
+
+void lua_db_info(uint16_t index, const uint8_t* info, const uint16_t infolen)
 {
     lua_State* L = lua_task_get_vm();
 
-    lua_task_setcb(L, zcl_session, zcl_bind_info);
+    lua_task_setcb(L, zcl_session, zcl_db_info);
     lua_pushinteger(L, index);
-    lua_pushinteger(L, gpid);
-    lua_pushinteger(L, scenid);
-    lua_pushlstring(L, (char*)name, namelen);
-    lua_pushlstring(L, (char*)in, inlen);
-    lua_pushlstring(L, (char*)out, outlen);
-
-    if(lua_pcall(L, 8, 0, 0)) {
-        OSAL_ERR("lua_dev_info error=%s\n", lua_tostring(L, -1));
-    }
-}
-
-void lua_group_info(uint8_t index,uint16_t gpid,const uint8_t* name, const uint16_t namelen, const uint8_t* info, const uint16_t infolen)
-{
-    lua_State* L = lua_task_get_vm();
-
-    lua_task_setcb(L, zcl_session, zcl_group_info);
-    lua_pushinteger(L, index);
-    lua_pushinteger(L, gpid);
-    lua_pushlstring(L, (char*)name, namelen);
     lua_pushlstring(L, (char*)info, infolen);
 
-    if(lua_pcall(L, 6, 0, 0)) {
+    if(lua_pcall(L, 4, 0, 0)) {
         OSAL_ERR("lua_dev_info error=%s\n", lua_tostring(L, -1));
     }
 }

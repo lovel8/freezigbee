@@ -1,0 +1,11 @@
+prefix="/home/james/mqtt/websocket_lib"
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: libwebsockets
+Description: Websockets server and client library
+Version: 3.2.2
+
+Libs: -L${libdir} -lwebsockets
+Cflags: -I${includedir}

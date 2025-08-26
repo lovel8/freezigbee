@@ -212,6 +212,10 @@ function osal.array_foreach(array,func)
 	end
 end
 
+function osal.array_del(array,index)
+	table.remove(array,index)
+end
+
 function osal.tab_to_hex(fmt,tab)
 	local strtab = {}
 
